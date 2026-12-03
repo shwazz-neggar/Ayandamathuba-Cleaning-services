@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as DataRequestRouteImport } from './routes/data-request'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -18,10 +19,27 @@ import { Route as ProcessRouteImport } from './routes/process'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAgentsRouteImport } from './routes/admin/agents'
+import { Route as AdminApprovalsRouteImport } from './routes/admin/approvals'
+import { Route as AdminEnquiriesRouteImport } from './routes/admin/enquiries'
+import { Route as AdminFinanceRouteImport } from './routes/admin/finance'
+import { Route as AdminInboxRouteImport } from './routes/admin/inbox'
+import { Route as AdminNotificationsRouteImport } from './routes/admin/notifications'
+import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminLeadsIndexRouteImport } from './routes/admin/leads/index'
+import { Route as AdminLeadsIdRouteImport } from './routes/admin/leads/$id'
+import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
+import { Route as ApiWebhooksMetaRouteImport } from './routes/api/webhooks/meta'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRouteRoute = AdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DataRequestRoute = DataRequestRouteImport.update({
@@ -64,9 +82,70 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminAgentsRoute = AdminAgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminApprovalsRoute = AdminApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminEnquiriesRoute = AdminEnquiriesRouteImport.update({
+  id: '/enquiries',
+  path: '/enquiries',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminFinanceRoute = AdminFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminInboxRoute = AdminInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminLeadsIndexRoute = AdminLeadsIndexRouteImport.update({
+  id: '/leads/',
+  path: '/leads/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminLeadsIdRoute = AdminLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const ApiCronTickRoute = ApiCronTickRouteImport.update({
+  id: '/api/cron/tick',
+  path: '/api/cron/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksMetaRoute = ApiWebhooksMetaRouteImport.update({
+  id: '/api/webhooks/meta',
+  path: '/api/webhooks/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
   '/data-request': typeof DataRequestRoute
   '/portfolio': typeof PortfolioRoute
   '/pricing': typeof PricingRoute
@@ -75,6 +154,18 @@ export interface FileRoutesByFullPath {
   '/services': typeof ServicesRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
+  '/admin/agents': typeof AdminAgentsRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
+  '/admin/enquiries': typeof AdminEnquiriesRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/admin/inbox': typeof AdminInboxRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/leads/$id': typeof AdminLeadsIdRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/webhooks/meta': typeof ApiWebhooksMetaRoute
+  '/admin/leads/': typeof AdminLeadsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,10 +177,23 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
+  '/admin/agents': typeof AdminAgentsRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
+  '/admin/enquiries': typeof AdminEnquiriesRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/admin/inbox': typeof AdminInboxRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin': typeof AdminIndexRoute
+  '/admin/leads/$id': typeof AdminLeadsIdRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/webhooks/meta': typeof ApiWebhooksMetaRoute
+  '/admin/leads': typeof AdminLeadsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
   '/data-request': typeof DataRequestRoute
   '/portfolio': typeof PortfolioRoute
   '/pricing': typeof PricingRoute
@@ -98,11 +202,24 @@ export interface FileRoutesById {
   '/services': typeof ServicesRoute
   '/start': typeof StartRoute
   '/terms': typeof TermsRoute
+  '/admin/agents': typeof AdminAgentsRoute
+  '/admin/approvals': typeof AdminApprovalsRoute
+  '/admin/enquiries': typeof AdminEnquiriesRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/admin/inbox': typeof AdminInboxRoute
+  '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/leads/$id': typeof AdminLeadsIdRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/webhooks/meta': typeof ApiWebhooksMetaRoute
+  '/admin/leads/': typeof AdminLeadsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/data-request'
     | '/portfolio'
     | '/pricing'
@@ -111,6 +228,18 @@ export interface FileRouteTypes {
     | '/services'
     | '/start'
     | '/terms'
+    | '/admin/agents'
+    | '/admin/approvals'
+    | '/admin/enquiries'
+    | '/admin/finance'
+    | '/admin/inbox'
+    | '/admin/notifications'
+    | '/admin/settings'
+    | '/admin/'
+    | '/admin/leads/$id'
+    | '/api/cron/tick'
+    | '/api/webhooks/meta'
+    | '/admin/leads/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,9 +251,22 @@ export interface FileRouteTypes {
     | '/services'
     | '/start'
     | '/terms'
+    | '/admin/agents'
+    | '/admin/approvals'
+    | '/admin/enquiries'
+    | '/admin/finance'
+    | '/admin/inbox'
+    | '/admin/notifications'
+    | '/admin/settings'
+    | '/admin'
+    | '/admin/leads/$id'
+    | '/api/cron/tick'
+    | '/api/webhooks/meta'
+    | '/admin/leads'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/data-request'
     | '/portfolio'
     | '/pricing'
@@ -133,10 +275,23 @@ export interface FileRouteTypes {
     | '/services'
     | '/start'
     | '/terms'
+    | '/admin/agents'
+    | '/admin/approvals'
+    | '/admin/enquiries'
+    | '/admin/finance'
+    | '/admin/inbox'
+    | '/admin/notifications'
+    | '/admin/settings'
+    | '/admin/'
+    | '/admin/leads/$id'
+    | '/api/cron/tick'
+    | '/api/webhooks/meta'
+    | '/admin/leads/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRouteRoute: typeof AdminRouteRouteWithChildren
   DataRequestRoute: typeof DataRequestRoute
   PortfolioRoute: typeof PortfolioRoute
   PricingRoute: typeof PricingRoute
@@ -145,6 +300,8 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   StartRoute: typeof StartRoute
   TermsRoute: typeof TermsRoute
+  ApiCronTickRoute: typeof ApiCronTickRoute
+  ApiWebhooksMetaRoute: typeof ApiWebhooksMetaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -154,6 +311,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/data-request': {
@@ -212,11 +376,126 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/agents': {
+      id: '/admin/agents'
+      path: '/agents'
+      fullPath: '/admin/agents'
+      preLoaderRoute: typeof AdminAgentsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/approvals': {
+      id: '/admin/approvals'
+      path: '/approvals'
+      fullPath: '/admin/approvals'
+      preLoaderRoute: typeof AdminApprovalsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/enquiries': {
+      id: '/admin/enquiries'
+      path: '/enquiries'
+      fullPath: '/admin/enquiries'
+      preLoaderRoute: typeof AdminEnquiriesRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/finance': {
+      id: '/admin/finance'
+      path: '/finance'
+      fullPath: '/admin/finance'
+      preLoaderRoute: typeof AdminFinanceRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/inbox': {
+      id: '/admin/inbox'
+      path: '/inbox'
+      fullPath: '/admin/inbox'
+      preLoaderRoute: typeof AdminInboxRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/notifications': {
+      id: '/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/leads/': {
+      id: '/admin/leads/'
+      path: '/leads'
+      fullPath: '/admin/leads/'
+      preLoaderRoute: typeof AdminLeadsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/leads/$id': {
+      id: '/admin/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/admin/leads/$id'
+      preLoaderRoute: typeof AdminLeadsIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/api/cron/tick': {
+      id: '/api/cron/tick'
+      path: '/api/cron/tick'
+      fullPath: '/api/cron/tick'
+      preLoaderRoute: typeof ApiCronTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/meta': {
+      id: '/api/webhooks/meta'
+      path: '/api/webhooks/meta'
+      fullPath: '/api/webhooks/meta'
+      preLoaderRoute: typeof ApiWebhooksMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AdminRouteRouteChildren {
+  AdminAgentsRoute: typeof AdminAgentsRoute
+  AdminApprovalsRoute: typeof AdminApprovalsRoute
+  AdminEnquiriesRoute: typeof AdminEnquiriesRoute
+  AdminFinanceRoute: typeof AdminFinanceRoute
+  AdminInboxRoute: typeof AdminInboxRoute
+  AdminNotificationsRoute: typeof AdminNotificationsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminLeadsIdRoute: typeof AdminLeadsIdRoute
+  AdminLeadsIndexRoute: typeof AdminLeadsIndexRoute
+}
+
+const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminAgentsRoute: AdminAgentsRoute,
+  AdminApprovalsRoute: AdminApprovalsRoute,
+  AdminEnquiriesRoute: AdminEnquiriesRoute,
+  AdminFinanceRoute: AdminFinanceRoute,
+  AdminInboxRoute: AdminInboxRoute,
+  AdminNotificationsRoute: AdminNotificationsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminLeadsIdRoute: AdminLeadsIdRoute,
+  AdminLeadsIndexRoute: AdminLeadsIndexRoute,
+}
+
+const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
+  AdminRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRouteRoute: AdminRouteRouteWithChildren,
   DataRequestRoute: DataRequestRoute,
   PortfolioRoute: PortfolioRoute,
   PricingRoute: PricingRoute,
@@ -225,6 +504,8 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   StartRoute: StartRoute,
   TermsRoute: TermsRoute,
+  ApiCronTickRoute: ApiCronTickRoute,
+  ApiWebhooksMetaRoute: ApiWebhooksMetaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -4,12 +4,18 @@ insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000000001','owner@example.com'),
   ('00000000-0000-4000-8000-000000000002','other@example.com');
 
--- 1. First admin claim works once, second user cannot become admin.
+-- 1. Signed-in users cannot call the admin claim directly; the service role claims once only.
 set role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001', false) \g /dev/null
-do $$ begin if not public.claim_first_admin() then raise exception 'first admin claim failed'; end if; end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002', false) \g /dev/null
-do $$ begin if public.claim_first_admin() then raise exception 'second user became admin'; end if; end $$;
+do $$ begin
+  perform public.claim_first_admin('00000000-0000-4000-8000-000000000002');
+  raise exception 'authenticated user could call claim_first_admin';
+exception when insufficient_privilege then null; end $$;
+set role service_role;
+do $$ begin if not public.claim_first_admin('00000000-0000-4000-8000-000000000001') then raise exception 'first admin claim failed'; end if; end $$;
+do $$ begin if public.claim_first_admin('00000000-0000-4000-8000-000000000002') then raise exception 'second user became admin'; end if; end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002', false) \g /dev/null
 
 -- 2. Non-admin sees nothing and cannot write.
 do $$ begin

@@ -13,6 +13,9 @@ import { axlFirstTouch, jjHandleInbound, jonesCreateInvoice, zoeDiscover } from 
 import { ingestInbound, queueOutbound, getLead, getSettings } from "./messaging.server";
 import { enqueue, runJobs } from "./queue.server";
 import { HANDLERS, runTick } from "./tick.server";
+import { claimAdmin, convertEnquiry, decideApproval, isAdmin, recordPayment } from "./admin.server";
+import { handleMetaEvent, verifyMetaSubscription } from "./webhook.server";
+import { createHmac } from "node:crypto";
 import { computeKpis } from "./metrics.server";
 
 // Real clock: the job queue's claim_jobs() compares run_at with the database clock. Quiet hours are disabled below.
@@ -450,5 +453,144 @@ describe.skipIf(!PG)("outreach engine against Postgres", () => {
     const k = await computeKpis(ctx);
     expect(k.revenueCollected).toBe(Number(q!["total"]));
     expect(k.leadsTotal).toBe(3);
+  });
+  it("admin can only be claimed with the setup code, and only once", async () => {
+    const [u1] = await db.sql`insert into auth.users (email) values ('owner@test') returning id`;
+    const [u2] = await db.sql`insert into auth.users (email) values ('stranger@test') returning id`;
+    const owner = u1!["id"] as string;
+    expect((await claimAdmin(ctx, owner, "anything")).ok).toBe(false); // no code configured
+    env["ADMIN_SETUP_CODE"] = "correct-horse";
+    expect((await claimAdmin(ctx, owner, "wrong")).ok).toBe(false);
+    expect((await claimAdmin(ctx, owner, "correct-horse")).ok).toBe(true);
+    expect(await isAdmin(ctx, owner)).toBe(true);
+    expect((await claimAdmin(ctx, u2!["id"] as string, "correct-horse")).ok).toBe(false);
+    expect(await isAdmin(ctx, u2!["id"] as string)).toBe(false);
+  });
+
+  it("Meta webhook: verifies the handshake and signatures, and ingests WhatsApp messages", async () => {
+    env["META_VERIFY_TOKEN"] = "verify-me";
+    env["META_APP_SECRET"] = "app-secret";
+    const ok = verifyMetaSubscription(
+      env,
+      new URL(
+        "https://x/api/webhooks/meta?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42",
+      ),
+    );
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toBe("42");
+    expect(
+      verifyMetaSubscription(
+        env,
+        new URL("https://x/?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=1"),
+      ).status,
+    ).toBe(403);
+    const payload = JSON.stringify({
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                contacts: [{ wa_id: "27831112222", profile: { name: "Sipho Auto" } }],
+                messages: [
+                  {
+                    from: "27831112222",
+                    id: "wamid.1",
+                    timestamp: String(Math.floor(NOW.getTime() / 1000)),
+                    type: "text",
+                    text: { body: "Hi, can I see examples of your work?" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect((await handleMetaEvent(ctx, payload, "sha256=deadbeef")).status).toBe(401);
+    const sig = `sha256=${createHmac("sha256", "app-secret").update(payload).digest("hex")}`;
+    expect((await handleMetaEvent(ctx, payload, sig)).status).toBe(200);
+    expect((await handleMetaEvent(ctx, payload, sig)).status).toBe(200); // retries are idempotent
+    const [lead] = await db.sql`select * from leads where whatsapp = '27831112222'`;
+    expect(lead!["business_name"]).toBe("Sipho Auto");
+    expect(lead!["contact_consent"]).toBe("granted");
+    expect(await db.sql`select id from messages where external_id = 'wamid.1'`).toHaveLength(1);
+    const jj = await db.sql`select intent from messages where external_id = 'wamid.1'`;
+    expect(jj[0]!["intent"]).toBeTruthy(); // JJ handled it right away
+  });
+
+  it("owner approval of a drafted quote sends it on the existing conversation", async () => {
+    const [u] = await db.sql`select id from auth.users where email = 'owner@test'`;
+    const [l] =
+      await db.sql`insert into leads (business_name, email, dedupe_key, stage, country, recommended_price, min_price, recommended_service) values ('Naledi Dental', 'naledi@dental.test', 'email:naledi@dental.test', 'interested', 'ZA', 14000, 9500, 'business-website') returning id`;
+    const leadId = l!["id"] as string;
+    await db.sql`update outreach_settings set operating_mode = 'supervised'`;
+    world.setAnthropic(null);
+    delete env["ANTHROPIC_API_KEY"];
+    const id = await ingestInbound(ctx, {
+      channel: "email",
+      from: "naledi@dental.test",
+      name: "Naledi",
+      externalId: "in-q",
+      threadId: "t-n",
+      subject: "Website",
+      body: "Please send me a quote",
+      at: NOW.toISOString(),
+    });
+    await jjHandleInbound(ctx, { messageId: id! });
+    const [appr] =
+      await db.sql`select id, kind from approvals where lead_id = ${leadId} and status = 'pending'`;
+    expect(appr!["kind"]).toBe("quote");
+    const before = world.sent().length;
+    const res = await decideApproval(ctx, u!["id"] as string, {
+      approvalId: appr!["id"] as string,
+      decision: "approve",
+    });
+    expect(res).toMatch(/approved and sent/);
+    expect(world.sent().length).toBe(before + 1);
+    expect((await getLead(ctx, leadId)).stage).toBe("negotiating");
+    expect(
+      await decideApproval(ctx, u!["id"] as string, {
+        approvalId: appr!["id"] as string,
+        decision: "approve",
+      }),
+    ).toMatch(/Already/);
+  });
+
+  it("recording full payment marks the deal won", async () => {
+    const [u] = await db.sql`select id from auth.users where email = 'owner@test'`;
+    const [q] =
+      await db.sql`select q.id, q.total, q.lead_id from quotes q join leads l on l.id = q.lead_id where l.business_name = 'Naledi Dental'`;
+    const number = await jonesCreateInvoice(ctx, { quoteId: q!["id"] as string });
+    const [inv] = await db.sql`select id from invoices where number = ${number}`;
+    expect(
+      await recordPayment(ctx, u!["id"] as string, {
+        invoiceId: inv!["id"] as string,
+        amount: 1000,
+        method: "EFT",
+      }),
+    ).toMatch(/partially paid/);
+    expect(
+      await recordPayment(ctx, u!["id"] as string, {
+        invoiceId: inv!["id"] as string,
+        amount: Number(q!["total"]) - 1000,
+        method: "EFT",
+      }),
+    ).toMatch(/paid/);
+    const lead = await getLead(ctx, q!["lead_id"] as string);
+    expect(lead.stage).toBe("won");
+    expect(Number(lead.actual_value)).toBe(Number(q!["total"]));
+  });
+
+  it("website enquiries convert to leads once, with consent recorded", async () => {
+    const [e] =
+      await db.sql`insert into enquiries (reference, full_name, business_name, email, whatsapp, service, description, privacy_consent, dedupe_key) values ('WC-TEST1', 'Ayanda M', 'Ayanda Cleaning', 'ayanda@clean.test', '+27 71 555 0000', 'Small Business Website', 'Need a site', true, 'k1') returning id`;
+    const first = await convertEnquiry(ctx, e!["id"] as string);
+    expect(first.created).toBe(true);
+    const again = await convertEnquiry(ctx, e!["id"] as string);
+    expect(again).toEqual({ leadId: first.leadId, created: false });
+    const lead = await getLead(ctx, first.leadId);
+    expect(lead.contact_consent).toBe("granted");
+    expect(lead.source).toBe("enquiry");
   });
 });

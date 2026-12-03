@@ -347,20 +347,21 @@ create trigger leads_touch before update on public.leads for each row execute fu
 create trigger settings_touch before update on public.outreach_settings for each row execute function public.touch_updated_at();
 create trigger pricing_touch before update on public.pricing_rules for each row execute function public.touch_updated_at();
 
--- The first signed-in user may claim admin while no admin exists. After that it is a no-op.
-create or replace function public.claim_first_admin() returns boolean
+-- The first admin is claimed through a server function that checks the ADMIN_SETUP_CODE secret,
+-- so a stranger who signs up first cannot take over. Service role only; a no-op once an admin exists.
+create or replace function public.claim_first_admin(_user_id uuid) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if _user_id is null then raise exception 'No user'; end if;
   perform pg_advisory_xact_lock(424242);
   if exists (select 1 from public.user_roles where role = 'admin') then
-    return public.has_role(auth.uid(), 'admin');
+    return public.has_role(_user_id, 'admin');
   end if;
-  insert into public.user_roles (user_id, role) values (auth.uid(), 'admin');
+  insert into public.user_roles (user_id, role) values (_user_id, 'admin');
   return true;
 end $$;
-revoke all on function public.claim_first_admin() from public, anon;
-grant execute on function public.claim_first_admin() to authenticated;
+revoke all on function public.claim_first_admin(uuid) from public, anon, authenticated;
+grant execute on function public.claim_first_admin(uuid) to service_role;
 
 create or replace function public.admin_exists() returns boolean
 language sql stable security definer set search_path = public as $$

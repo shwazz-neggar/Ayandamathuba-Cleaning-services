@@ -264,7 +264,10 @@ export function pgClient(sql: Sql) {
           `select * from public.${ident(fn)}(${call})`,
           keys.map((k) => args[k]) as postgres.ParameterOrJSON<never>[],
         );
-        return { data: [...rows], error: null, count: null };
+        // PostgREST returns a bare value for scalar functions and an array for set-returning ones.
+        const first = rows[0] as Record<string, unknown> | undefined;
+        const scalar = rows.length === 1 && first && Object.keys(first).length === 1 && fn in first;
+        return { data: scalar ? first[fn] : [...rows], error: null, count: null };
       } catch (e) {
         return { data: null, error: { message: (e as Error).message }, count: null };
       }

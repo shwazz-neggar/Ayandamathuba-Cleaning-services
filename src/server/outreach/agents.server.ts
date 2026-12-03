@@ -844,10 +844,12 @@ export async function doomOnBuyingSignal(
 }
 
 /** Called on every scheduler tick: decides what each agent should do next. */
-export async function doomPlan(ctx: Ctx): Promise<string> {
+/** `ownerTriggered`: the owner pressed "Run now", which is the instruction Manual mode waits for. */
+export async function doomPlan(ctx: Ctx, opts: { ownerTriggered?: boolean } = {}): Promise<string> {
   const s = await getSettings(ctx);
   if (!s.agents_active) return "agents paused";
-  if (s.operating_mode === "manual") return "manual mode: waiting for your instructions";
+  if (s.operating_mode === "manual" && !opts.ownerTriggered)
+    return "manual mode: waiting for your instructions";
   const now = ctx.now();
   const today = now.toISOString().slice(0, 10);
   const dayStart = `${today}T00:00:00.000Z`;
