@@ -235,8 +235,8 @@ const fixtures: Record<string, Record<string, unknown>[]> = {
     {
       id: "66666666-6666-4666-8666-666666666666",
       reference: "WC-1",
-      full_name: "Ayanda",
-      business_name: "Ayanda Cleaning",
+      full_name: "Lindiwe",
+      business_name: "Lindiwe Bakery",
       email: "a@test",
       whatsapp: "+27",
       service: "Small Business Website",
@@ -438,7 +438,7 @@ describe("Command Centre pages", () => {
     [`/admin/leads/${LEAD_ID}`, /Pricing \(JONES\)/],
     ["/admin/finance", /INV-2612-0001/],
     ["/admin/agents", /Strategy proposals/],
-    ["/admin/enquiries", /Ayanda Cleaning/],
+    ["/admin/enquiries", /Lindiwe Bakery/],
     ["/admin/notifications", /Thabo needs you/],
     ["/admin/settings", /Approved price list/],
   ];

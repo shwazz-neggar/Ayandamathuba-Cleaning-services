@@ -584,7 +584,7 @@ describe.skipIf(!PG)("outreach engine against Postgres", () => {
 
   it("website enquiries convert to leads once, with consent recorded", async () => {
     const [e] =
-      await db.sql`insert into enquiries (reference, full_name, business_name, email, whatsapp, service, description, privacy_consent, dedupe_key) values ('WC-TEST1', 'Ayanda M', 'Ayanda Cleaning', 'ayanda@clean.test', '+27 71 555 0000', 'Small Business Website', 'Need a site', true, 'k1') returning id`;
+      await db.sql`insert into enquiries (reference, full_name, business_name, email, whatsapp, service, description, privacy_consent, dedupe_key) values ('WC-TEST1', 'Lindiwe K', 'Lindiwe Bakery', 'lindiwe@bakery.test', '+27 71 555 0000', 'Small Business Website', 'Need a site', true, 'k1') returning id`;
     const first = await convertEnquiry(ctx, e!["id"] as string);
     expect(first.created).toBe(true);
     const again = await convertEnquiry(ctx, e!["id"] as string);
