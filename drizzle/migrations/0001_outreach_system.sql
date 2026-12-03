@@ -26,6 +26,7 @@ create table public.outreach_settings (
   sender_name text not null default 'WisdomCorp',
   owner_email text,
   business_address text,
+  payment_instructions text,
   website_url text,
   quiet_hours_start smallint not null default 18 check (quiet_hours_start between 0 and 23),
   quiet_hours_end smallint not null default 8 check (quiet_hours_end between 0 and 23),
@@ -48,12 +49,12 @@ create table public.pricing_rules (
 );
 -- Starting points only; the owner edits these in the Command Centre.
 insert into public.pricing_rules (service_slug, label, base_price, min_price, est_hours, description) values
-  ('small-business-website','Small Business Website',6500,4500,24,'Compact mobile-first site with WhatsApp, maps and enquiry form'),
-  ('business-website','Business Website Development',14000,9500,50,'Multi-page professional website'),
-  ('website-redesign','Website Redesign',12000,8000,40,'Modernise an existing website'),
-  ('landing-page','Landing Page Development',4500,3000,14,'Single conversion-focused page'),
-  ('portfolio-website','Portfolio Website',8000,5500,28,'Gallery-led portfolio site'),
-  ('maintenance','Website Maintenance (monthly)',950,650,3,'Monthly updates and checks');
+  ('small-business-website','Small Business Website',6500,4500,14,'Compact mobile-first site with WhatsApp, maps and enquiry form'),
+  ('business-website','Business Website Development',14000,9500,32,'Multi-page professional website'),
+  ('website-redesign','Website Redesign',12000,8000,28,'Modernise an existing website'),
+  ('landing-page','Landing Page Development',4500,3000,8,'Single conversion-focused page'),
+  ('portfolio-website','Portfolio Website',8000,5500,18,'Gallery-led portfolio site'),
+  ('maintenance','Website Maintenance (monthly)',950,650,2,'Monthly updates and checks');
 
 -- ───────────────────────── CRM ─────────────────────────
 create table public.leads (

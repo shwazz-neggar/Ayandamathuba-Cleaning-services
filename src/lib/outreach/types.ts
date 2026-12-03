@@ -17,14 +17,39 @@ export const AGENTS = ["DOOM", "ZOE", "AXL", "JJ", "JONES"] as const;
 export type AgentName = (typeof AGENTS)[number];
 
 export const AGENT_PROFILES: Record<AgentName, { title: string; role: string }> = {
-  DOOM: { title: "Chief Strategy & Operations", role: "Plans the day, assigns work, watches performance and escalates to you." },
-  ZOE: { title: "Lead Research & Intelligence", role: "Finds businesses, verifies contact details, researches and scores them 1–100." },
-  AXL: { title: "Sales & Outreach", role: "Writes personalised first messages and follow-ups and spots buying signals." },
-  JJ: { title: "Client Relations & Negotiation", role: "Reads replies, answers questions, handles objections within your limits." },
-  JONES: { title: "Finance & Administration", role: "Prices work, prepares quotes and invoices, records verified payments." },
+  DOOM: {
+    title: "Chief Strategy & Operations",
+    role: "Plans the day, assigns work, watches performance and escalates to you.",
+  },
+  ZOE: {
+    title: "Lead Research & Intelligence",
+    role: "Finds businesses, verifies contact details, researches and scores them 1–100.",
+  },
+  AXL: {
+    title: "Sales & Outreach",
+    role: "Writes personalised first messages and follow-ups and spots buying signals.",
+  },
+  JJ: {
+    title: "Client Relations & Negotiation",
+    role: "Reads replies, answers questions, handles objections within your limits.",
+  },
+  JONES: {
+    title: "Finance & Administration",
+    role: "Prices work, prepares quotes and invoices, records verified payments.",
+  },
 };
 
-export const STAGES = ["new", "researched", "qualified", "contacted", "replied", "interested", "negotiating", "won", "lost"] as const;
+export const STAGES = [
+  "new",
+  "researched",
+  "qualified",
+  "contacted",
+  "replied",
+  "interested",
+  "negotiating",
+  "won",
+  "lost",
+] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const STAGE_LABELS: Record<Stage, string> = {

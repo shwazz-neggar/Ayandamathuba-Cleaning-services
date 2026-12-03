@@ -597,6 +597,7 @@ export type Database = {
           min_margin_pct: number
           operating_mode: string
           owner_email: string | null
+          payment_instructions: string | null
           preferred_channels: string[]
           quiet_hours_end: number
           quiet_hours_start: number
@@ -626,6 +627,7 @@ export type Database = {
           min_margin_pct?: number
           operating_mode?: string
           owner_email?: string | null
+          payment_instructions?: string | null
           preferred_channels?: string[]
           quiet_hours_end?: number
           quiet_hours_start?: number
@@ -655,6 +657,7 @@ export type Database = {
           min_margin_pct?: number
           operating_mode?: string
           owner_email?: string | null
+          payment_instructions?: string | null
           preferred_channels?: string[]
           quiet_hours_end?: number
           quiet_hours_start?: number

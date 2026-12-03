@@ -16,7 +16,11 @@ export type ScoreInput = {
   targetIndustries: string[];
 };
 
-export type ScoreResult = { score: number; reasons: { factor: string; points: number; note: string }[]; sizeEstimate: string };
+export type ScoreResult = {
+  score: number;
+  reasons: { factor: string; points: number; note: string }[];
+  sizeEstimate: string;
+};
 
 export function sizeEstimate(reviews: number | null): string {
   if (reviews == null) return "Unknown (no public review data)";
@@ -28,7 +32,8 @@ export function sizeEstimate(reviews: number | null): string {
 
 export function scoreLead(i: ScoreInput): ScoreResult {
   const reasons: ScoreResult["reasons"] = [];
-  const add = (factor: string, points: number, note: string) => reasons.push({ factor, points, note });
+  const add = (factor: string, points: number, note: string) =>
+    reasons.push({ factor, points, note });
 
   if (i.business_status && i.business_status !== "OPERATIONAL") {
     add("Not operating", -60, `Listed as ${i.business_status.toLowerCase().replace(/_/g, " ")}`);
@@ -63,7 +68,10 @@ export function scoreLead(i: ScoreInput): ScoreResult {
   if (i.has_social) add("Marketing-minded", 5, "Active on social media");
 
   const ind = (i.industry ?? "").toLowerCase();
-  if (ind && i.targetIndustries.some((t) => ind.includes(t.toLowerCase()) || t.toLowerCase().includes(ind))) {
+  if (
+    ind &&
+    i.targetIndustries.some((t) => ind.includes(t.toLowerCase()) || t.toLowerCase().includes(ind))
+  ) {
     add("Target industry", 10, `Matches target industry (${i.industry})`);
   }
 
