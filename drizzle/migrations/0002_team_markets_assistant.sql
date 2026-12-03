@@ -24,11 +24,11 @@ create table public.market_prices (
   check (min_price <= base_price)
 );
 insert into public.market_prices (country, service_slug, currency, base_price, min_price) values
-  ('US','small-business-website','USD',1500,1000),
-  ('US','business-website','USD',3500,2400),
-  ('US','website-redesign','USD',2800,1900),
-  ('US','landing-page','USD',1000,700),
-  ('US','portfolio-website','USD',1800,1200),
+  ('US','small-business-website','USD',600,450),
+  ('US','business-website','USD',1000,750),
+  ('US','website-redesign','USD',1000,750),
+  ('US','landing-page','USD',600,450),
+  ('US','portfolio-website','USD',1000,750),
   ('US','maintenance','USD',150,100),
   ('AE','small-business-website','AED',5500,3800),
   ('AE','business-website','AED',12000,8500),

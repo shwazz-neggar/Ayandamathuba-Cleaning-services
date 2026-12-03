@@ -103,18 +103,18 @@ d("markets, team, goals, assistants and Gmail connect", () => {
       await db.sql`insert into leads (business_name, country, city, email, website_status, google_reviews, dedupe_key, stage)
       values ('Miami Dental', 'US', 'Miami', 'hi@miamidental.test', 'outdated', 120, 'miami-dental', 'qualified') returning id`;
     ids["miami"] = l!["id"] as string;
-    // Business Website $3,500 +10% established +8% Miami metro.
-    expect(await jonesPrice(ctx, { leadId: ids["miami"]! })).toBe("$4,150");
+    // Business Website $1,000 +10% established +8% Miami metro, rounded.
+    expect(await jonesPrice(ctx, { leadId: ids["miami"]! })).toBe("$1,200");
     const [lead] = await db.sql`select * from leads where id = ${ids["miami"]!}`;
     expect(lead!["currency"]).toBe("USD");
     expect(lead!["recommended_service"]).toBe("business-website");
     expect(Number(lead!["estimated_cost"])).toBe(500); // 36.8h × R250 ÷ 18
-    expect(lead!["price_reason"]).toContain("$3,500");
+    expect(lead!["price_reason"]).toContain("$1,000");
     await jonesDraftQuote(ctx, { leadId: ids["miami"]!, reason: "test" });
     const [q] = await db.sql`select currency, total from quotes where lead_id = ${ids["miami"]!}`;
     expect(q!["currency"]).toBe("USD");
     const [a] = await db.sql`select title from approvals where lead_id = ${ids["miami"]!}`;
-    expect(a!["title"]).toContain("$4,150");
+    expect(a!["title"]).toContain("$1,200");
   });
 
   it("blocks US marketing email until a postal address is set, then adds it as a footer", async () => {
@@ -218,7 +218,7 @@ d("markets, team, goals, assistants and Gmail connect", () => {
     expect(v.goal?.target).toBe(3000);
     expect(v.plan?.realized).toBe(0);
     expect(v.plan?.bestMarket?.country).toBeTruthy();
-    expect(v.plan?.actions[0]?.title).toBe("Close Miami Dental");
+    expect(v.plan?.actions.map((a) => a.title)).toContain("Close Miami Dental");
     const first = await planToTasks(ctx, ids["owner"]!);
     expect(first).toMatch(/^\d+ new tasks? added$/);
     expect(await planToTasks(ctx, ids["owner"]!)).toBe("0 new tasks added");
