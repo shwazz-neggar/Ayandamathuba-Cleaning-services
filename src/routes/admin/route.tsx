@@ -8,17 +8,29 @@ import {
   CheckSquare,
   Gauge,
   Inbox,
+  ListTodo,
   LogOut,
   Mail,
   Menu,
   Receipt,
   Settings2,
+  Sparkles,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { claimAdmin, whoAmI } from "@/lib/outreach/admin.functions";
-import { btn, input, Notice } from "@/components/admin/kit";
+import { claimAdmin, joinTeam, whoAmI } from "@/lib/outreach/admin.functions";
+import {
+  btn,
+  canDo,
+  input,
+  MeProvider,
+  Notice,
+  POSITION_LABEL,
+  type Area,
+  type Me,
+} from "@/components/admin/kit";
 import { Logo } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
 
@@ -32,17 +44,40 @@ export const Route = createFileRoute("/admin")({
   component: AdminLayout,
 });
 
-const NAV = [
-  { to: "/admin", label: "Dashboard", icon: Gauge, exact: true },
-  { to: "/admin/approvals", label: "Approvals", icon: CheckSquare, badge: "approvals" },
-  { to: "/admin/inbox", label: "Inbox", icon: Inbox, badge: "inbox" },
-  { to: "/admin/leads", label: "Leads & CRM", icon: Users },
-  { to: "/admin/finance", label: "Quotes & invoices", icon: Receipt },
-  { to: "/admin/agents", label: "Agents", icon: Bot },
-  { to: "/admin/enquiries", label: "Website enquiries", icon: Mail },
-  { to: "/admin/notifications", label: "Notifications", icon: Bell, badge: "notifications" },
-  { to: "/admin/settings", label: "Command Centre", icon: Settings2 },
-] as const;
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof Gauge;
+  area: Area;
+  exact?: boolean;
+  badge?: "approvals" | "inbox" | "notifications" | "tasks";
+};
+const NAV: NavItem[] = [
+  { to: "/admin", label: "Dashboard", icon: Gauge, area: "read", exact: true },
+  { to: "/admin/assistant", label: "My AI", icon: Sparkles, area: "read" },
+  { to: "/admin/tasks", label: "Tasks", icon: ListTodo, area: "read", badge: "tasks" },
+  {
+    to: "/admin/approvals",
+    label: "Approvals",
+    icon: CheckSquare,
+    area: "approve",
+    badge: "approvals",
+  },
+  { to: "/admin/inbox", label: "Inbox", icon: Inbox, area: "read", badge: "inbox" },
+  { to: "/admin/leads", label: "Leads & CRM", icon: Users, area: "read" },
+  { to: "/admin/finance", label: "Quotes & invoices", icon: Receipt, area: "read" },
+  { to: "/admin/agents", label: "Agents", icon: Bot, area: "read" },
+  { to: "/admin/enquiries", label: "Website enquiries", icon: Mail, area: "read" },
+  {
+    to: "/admin/notifications",
+    label: "Notifications",
+    icon: Bell,
+    area: "read",
+    badge: "notifications",
+  },
+  { to: "/admin/team", label: "Team", icon: UserCog, area: "read" },
+  { to: "/admin/settings", label: "Command Centre", icon: Settings2, area: "settings" },
+];
 
 function useSession() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -83,17 +118,75 @@ function AdminLayout() {
         </div>
       </Shell>
     );
-  if (!me.data?.isAdmin)
+  if (!me.data?.position)
     return (
       <Shell>
-        <ClaimAdmin
-          adminExists={!!me.data?.adminExists}
-          email={session.user.email ?? ""}
-          onDone={() => me.refetch()}
-        />
+        {me.data?.invite ? (
+          <JoinTeam
+            position={me.data.invite.position}
+            email={session.user.email ?? ""}
+            onDone={() => me.refetch()}
+          />
+        ) : (
+          <ClaimAdmin
+            adminExists={!!me.data?.adminExists}
+            email={session.user.email ?? ""}
+            onDone={() => me.refetch()}
+          />
+        )}
       </Shell>
     );
-  return <AdminApp email={session.user.email ?? ""} />;
+  return (
+    <AdminApp
+      me={{
+        userId: me.data.userId,
+        position: me.data.position,
+        displayName: me.data.displayName,
+        email: session.user.email ?? me.data.email,
+      }}
+    />
+  );
+}
+
+function JoinTeam({
+  position,
+  email,
+  onDone,
+}: {
+  position: string;
+  email: string;
+  onDone: () => void;
+}) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mx-4 mt-10 max-w-md space-y-3 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-card)] sm:mx-auto">
+      <h1 className="font-display text-xl font-semibold">You're invited to WisdomCorp</h1>
+      <p className="text-sm text-muted-foreground">
+        {email} was invited to join the team as <strong className="capitalize">{position}</strong>.
+      </p>
+      {msg && <Notice tone="error">{msg}</Notice>}
+      <button
+        className={cn(btn.primary, "w-full")}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const r = await joinTeam().catch((e: Error) => ({ ok: false, message: e.message }));
+          setBusy(false);
+          if (r.ok) onDone();
+          else setMsg(r.message);
+        }}
+      >
+        {busy ? "Joining…" : "Join the team"}
+      </button>
+      <button
+        className={cn(btn.ghost, "w-full justify-center")}
+        onClick={() => supabase.auth.signOut()}
+      >
+        Sign out
+      </button>
+    </div>
+  );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -191,11 +284,14 @@ function ClaimAdmin({
       <h1 className="font-display text-xl font-semibold">Owner access</h1>
       <p className="text-sm text-muted-foreground">Signed in as {email}.</p>
       {adminExists ? (
-        <Notice tone="warn">This account is not an admin. Ask the owner to grant access.</Notice>
+        <Notice tone="warn">
+          This account isn't on the team yet. Ask the owner to invite {email} from the Team page,
+          then sign in again.
+        </Notice>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            First-time setup: enter the <code>ADMIN_SETUP_CODE</code> you saved in Lovable Cloud
+            First-time setup: enter the <code>ADMIN_SETUP_CODE</code> you saved in your app's
             secrets. This makes your account the owner. It only works once.
           </p>
           <input
@@ -238,7 +334,9 @@ function useCounts() {
   return useQuery({
     queryKey: ["nav-counts"],
     queryFn: async () => {
-      const [a, i, n] = await Promise.all([
+      const { data: auth } = await supabase.auth.getSession();
+      const uid = auth.session?.user.id ?? "";
+      const [a, i, n, t] = await Promise.all([
         supabase
           .from("approvals")
           .select("id", { count: "exact", head: true })
@@ -251,8 +349,18 @@ function useCounts() {
           .from("notifications")
           .select("id", { count: "exact", head: true })
           .is("read_at", null),
+        supabase
+          .from("tasks")
+          .select("id", { count: "exact", head: true })
+          .eq("assignee", uid)
+          .neq("status", "done"),
       ]);
-      return { approvals: a.count ?? 0, inbox: i.count ?? 0, notifications: n.count ?? 0 };
+      return {
+        approvals: a.count ?? 0,
+        inbox: i.count ?? 0,
+        notifications: n.count ?? 0,
+        tasks: t.count ?? 0,
+      };
     },
     refetchInterval: 20_000,
   });
@@ -290,7 +398,7 @@ function useBrowserAlerts() {
   }, [q.data]);
 }
 
-function AdminApp({ email }: { email: string }) {
+function AdminApp({ me }: { me: Me }) {
   const counts = useCounts();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
@@ -298,9 +406,9 @@ function AdminApp({ email }: { email: string }) {
   useEffect(() => setOpen(false), [path]);
   const nav = (
     <nav className="space-y-0.5">
-      {NAV.map((n) => {
-        const active = "exact" in n ? path === n.to || path === `${n.to}/` : path.startsWith(n.to);
-        const count = "badge" in n ? counts.data?.[n.badge] : 0;
+      {NAV.filter((n) => canDo(me.position, n.area)).map((n) => {
+        const active = n.exact ? path === n.to || path === `${n.to}/` : path.startsWith(n.to);
+        const count = n.badge ? counts.data?.[n.badge] : 0;
         return (
           <Link
             key={n.to}
@@ -329,41 +437,52 @@ function AdminApp({ email }: { email: string }) {
       })}
     </nav>
   );
-  return (
-    <div className="min-h-screen bg-surface lg:flex">
-      <aside className="hidden w-64 shrink-0 flex-col gap-6 bg-navy p-4 lg:flex lg:min-h-screen">
-        <Logo tone="light" />
-        {nav}
-        <div className="mt-auto space-y-2 text-xs text-navy-foreground/60">
-          <div className="truncate">{email}</div>
-          <button
-            className="flex items-center gap-2 hover:text-electric"
-            onClick={() => supabase.auth.signOut()}
-          >
-            <LogOut className="h-3.5 w-3.5" /> Sign out
-          </button>
-        </div>
-      </aside>
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 lg:hidden">
-        <Logo tone="light" />
-        <button aria-label="Menu" className="text-navy-foreground" onClick={() => setOpen(!open)}>
-          {open ? <X /> : <Menu />}
-        </button>
-      </header>
-      {open && (
-        <div className="fixed inset-x-0 top-[56px] z-20 max-h-[calc(100vh-56px)] overflow-y-auto bg-navy p-4 lg:hidden">
-          {nav}
-          <button
-            className="mt-4 flex items-center gap-2 text-sm text-navy-foreground/70"
-            onClick={() => supabase.auth.signOut()}
-          >
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
-        </div>
-      )}
-      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-        <Outlet />
-      </main>
+  const who = (
+    <div className="min-w-0">
+      <div className="truncate font-semibold text-navy-foreground/90">
+        {me.displayName ?? me.email}
+      </div>
+      <div>{POSITION_LABEL[me.position]}</div>
     </div>
+  );
+  return (
+    <MeProvider value={me}>
+      <div className="min-h-screen bg-surface lg:flex">
+        <aside className="hidden w-64 shrink-0 flex-col gap-6 bg-navy p-4 lg:flex lg:min-h-screen">
+          <Logo tone="light" />
+          {nav}
+          <div className="mt-auto space-y-2 text-xs text-navy-foreground/60">
+            {who}
+            <button
+              className="flex items-center gap-2 hover:text-electric"
+              onClick={() => supabase.auth.signOut()}
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign out
+            </button>
+          </div>
+        </aside>
+        <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 lg:hidden">
+          <Logo tone="light" />
+          <button aria-label="Menu" className="text-navy-foreground" onClick={() => setOpen(!open)}>
+            {open ? <X /> : <Menu />}
+          </button>
+        </header>
+        {open && (
+          <div className="fixed inset-x-0 top-[56px] z-20 max-h-[calc(100vh-56px)] overflow-y-auto bg-navy p-4 lg:hidden">
+            {nav}
+            <div className="mt-4 text-xs text-navy-foreground/60">{who}</div>
+            <button
+              className="mt-3 flex items-center gap-2 text-sm text-navy-foreground/70"
+              onClick={() => supabase.auth.signOut()}
+            >
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
+        )}
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+          <Outlet />
+        </main>
+      </div>
+    </MeProvider>
   );
 }

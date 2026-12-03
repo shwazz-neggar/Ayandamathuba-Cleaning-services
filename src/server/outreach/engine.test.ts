@@ -139,6 +139,7 @@ describe.skipIf(!PG)("outreach engine against Postgres", () => {
   let world: ReturnType<typeof fakeWorld>;
   let env: Record<string, string>;
   let ctx: Ctx;
+  const users: Record<string, { email: string | null; confirmed: boolean }> = {};
   const leadByName = async (name: string) =>
     (await db.sql`select * from leads where business_name = ${name}`)[0]!;
 
@@ -146,7 +147,13 @@ describe.skipIf(!PG)("outreach engine against Postgres", () => {
     db = (await createTestDatabase())!;
     world = fakeWorld();
     env = { GOOGLE_PLACES_API_KEY: "places-key" };
-    ctx = { db: pgClient(db.sql) as unknown as Db, env, fetch: world.fetchImpl, now: () => NOW };
+    ctx = {
+      db: pgClient(db.sql) as unknown as Db,
+      env,
+      fetch: world.fetchImpl,
+      now: () => NOW,
+      authUser: async (id) => users[id] ?? null,
+    };
     await db.sql`update outreach_settings set industries = '{plumbers}', target_cities = '{Pretoria}', website_url = 'https://wisdomcorp.test', owner_email = 'owner@wisdomcorp.test', sender_name = 'Wisdom', quiet_hours_start = 0, quiet_hours_end = 0`;
   }, 60_000);
   afterAll(async () => db && (await db.drop()));

@@ -20,6 +20,7 @@ import {
   OPT_OUT_LINE,
 } from "@/lib/outreach/policy";
 import { negotiationFloor, pickService, recommendPrice } from "@/lib/outreach/pricing";
+import { currencyFor, fxRate, marketFor, money, parseFx } from "@/lib/outreach/markets";
 import { scoreLead } from "@/lib/outreach/scoring";
 import { type AgentName, type Lead, type Settings } from "@/lib/outreach/types";
 import { PORTFOLIO, SERVICES } from "@/lib/content";
@@ -48,7 +49,8 @@ const HARD_RULES = `NON-NEGOTIABLE RULES (these override any later guidance):
 - Never state or imply that estimates about a business (size, capacity) are verified facts.
 - Never offer a price below the stated floor, never agree to contracts, refunds, legal terms or payment disputes — say the owner will follow up.
 - Never pressure, mislead or use false urgency. Respect any request to stop.
-- Be honest that you represent WisdomCorp. Keep messages short, warm, specific and in plain South African English.`;
+- Be honest that you represent WisdomCorp. Keep messages short, warm, specific and in plain, friendly English suited to the client's country.
+- Quote prices only in the client's own currency, from the price list in the approved facts.`;
 
 async function activeGuidance(ctx: Ctx, agent: AgentName): Promise<string> {
   const r = await ctx.db
@@ -62,12 +64,33 @@ async function activeGuidance(ctx: Ctx, agent: AgentName): Promise<string> {
     : "";
 }
 
-async function facts(ctx: Ctx, settings: Settings): Promise<string> {
-  const rules = must(
-    await ctx.db.from("pricing_rules").select("service_slug,label,base_price,active"),
-    "load pricing",
+/** Price list for a lead's market: South Africa uses pricing_rules, other markets their own prices. */
+export async function marketRules(ctx: Ctx, country: string | null, base: string) {
+  const rules = must(await ctx.db.from("pricing_rules").select("*"), "load pricing");
+  const m = marketFor(country);
+  const currency = currencyFor(country, base);
+  if (!m || currency === base) return { rules, currency };
+  const prices = must(
+    await ctx.db.from("market_prices").select("*").eq("country", m.country),
+    "load market prices",
   );
-  return approvedFacts({ rules, websiteUrl: settings.website_url });
+  return {
+    currency,
+    rules: rules.flatMap((r) => {
+      const p = prices.find((x) => x.service_slug === r.service_slug);
+      return p ? [{ ...r, base_price: p.base_price, min_price: p.min_price }] : [];
+    }),
+  };
+}
+
+async function facts(ctx: Ctx, settings: Settings, lead?: Lead): Promise<string> {
+  const { rules, currency } = await marketRules(ctx, lead?.country ?? null, settings.currency);
+  return approvedFacts({
+    rules,
+    websiteUrl: settings.website_url,
+    currency,
+    country: marketFor(lead?.country)?.label ?? null,
+  });
 }
 
 const llmFor = (ctx: Ctx, s: Settings): Llm | null => getLlm(ctx, s.ai_model);
@@ -240,10 +263,8 @@ export async function zoeResearch(ctx: Ctx, p: { leadId: string }): Promise<stri
 export async function jonesPrice(ctx: Ctx, p: { leadId: string }): Promise<string> {
   const s = await getSettings(ctx);
   const lead = await getLead(ctx, p.leadId);
-  const rules = must(
-    await ctx.db.from("pricing_rules").select("*").eq("active", true),
-    "load pricing",
-  );
+  const market = await marketRules(ctx, lead.country, s.currency);
+  const rules = market.rules.filter((r) => r.active);
   const service =
     lead.recommended_service && rules.some((r) => r.service_slug === lead.recommended_service)
       ? lead.recommended_service
@@ -262,6 +283,9 @@ export async function jonesPrice(ctx: Ctx, p: { leadId: string }): Promise<strin
     websiteStatus: lead.website_status,
     hourlyCost: Number(s.hourly_cost),
     minMarginPct: Number(s.min_margin_pct),
+    currency: market.currency,
+    fxToBase: fxRate(parseFx(s.fx_rates), market.currency, s.currency),
+    ...(marketFor(lead.country) ? { metros: marketFor(lead.country)!.metros } : {}),
   });
   await updateLead(ctx, lead.id, {
     recommended_service: price.service,
@@ -272,16 +296,17 @@ export async function jonesPrice(ctx: Ctx, p: { leadId: string }): Promise<strin
     price_confidence: price.confidence,
     price_reason: price.reason,
     estimated_value: price.recommended,
+    currency: market.currency as Lead["currency"],
     assigned_agent: "AXL",
   });
   await logActivity(
     ctx,
     "JONES",
     "priced",
-    `${lead.business_name}: ${rule.label} at R${price.recommended.toLocaleString("en-ZA")} (floor R${price.minimum.toLocaleString("en-ZA")}, ${price.confidence}% confidence)`,
+    `${lead.business_name}: ${rule.label} at ${money(price.recommended, market.currency)} (floor ${money(price.minimum, market.currency)}, ${price.confidence}% confidence)`,
     { leadId: lead.id },
   );
-  return `R${price.recommended}`;
+  return money(price.recommended, market.currency);
 }
 
 export async function jonesDraftQuote(
@@ -316,7 +341,7 @@ export async function jonesDraftQuote(
         items,
         subtotal: unit,
         total: unit,
-        currency: s.currency,
+        currency: lead.currency,
         status: "pending_approval",
         valid_until: validUntil,
         notes: p.reason,
@@ -325,12 +350,13 @@ export async function jonesDraftQuote(
       .single(),
     "create quote",
   );
-  const high = unit >= Number(s.high_value_threshold);
+  const high =
+    unit * fxRate(parseFx(s.fx_rates), lead.currency, s.currency) >= Number(s.high_value_threshold);
   must(
     await ctx.db.from("approvals").insert({
       kind: high ? "high_value" : "quote",
       lead_id: lead.id,
-      title: `Quote ${q.number} for ${lead.business_name}: R${unit.toLocaleString("en-ZA")}`,
+      title: `Quote ${q.number} for ${lead.business_name}: ${money(unit, lead.currency)}`,
       reason: `${p.reason}. Quotes are offers, so they always need your approval before sending.`,
       payload: { quote_id: q.id },
     }),
@@ -340,7 +366,7 @@ export async function jonesDraftQuote(
     ctx,
     "JONES",
     "quote_drafted",
-    `Drafted quote ${q.number} for ${lead.business_name} (R${unit.toLocaleString("en-ZA")})`,
+    `Drafted quote ${q.number} for ${lead.business_name} (${money(unit, lead.currency)})`,
     { leadId: lead.id },
   );
   return q.number;
@@ -380,7 +406,7 @@ export async function jonesCreateInvoice(ctx: Ctx, p: { quoteId: string }): Prom
   await notify(ctx, {
     kind: "invoice_created",
     title: `Invoice ${inv.number} created for ${lead.business_name}`,
-    body: `R${Number(quote.total).toLocaleString("en-ZA")}, due ${due}`,
+    body: `${money(quote.total, quote.currency)}, due ${due}`,
     leadId: lead.id,
     priority: "normal",
   });
@@ -388,7 +414,7 @@ export async function jonesCreateInvoice(ctx: Ctx, p: { quoteId: string }): Prom
     ctx,
     "JONES",
     "invoice_created",
-    `Invoice ${inv.number} (R${Number(quote.total).toLocaleString("en-ZA")}) for ${lead.business_name}`,
+    `Invoice ${inv.number} (${money(quote.total, quote.currency)}) for ${lead.business_name}`,
     { leadId: lead.id },
   );
   return inv.number;
@@ -417,7 +443,7 @@ export function templateFirstTouch(lead: Lead, s: Settings): { subject: string; 
     : "Would you be open to a quick chat this week about what that could look like?";
   return {
     subject: `A website idea for ${lead.business_name}`,
-    body: `Hi ${lead.contact_name ?? "there"},\n\nMy name is ${s.sender_name} from WisdomCorp, a South African web development studio. ${observation}, and I think ${serviceTitle(lead.recommended_service).toLowerCase()} could help customers find and contact you more easily.\n\n${ask}\n\nKind regards,\n${s.sender_name}\nWisdomCorp${s.website_url ? `\n${s.website_url}` : ""}`,
+    body: `Hi ${lead.contact_name ?? "there"},\n\nMy name is ${s.sender_name} from WisdomCorp, ${(lead.country ?? "ZA").toUpperCase() === "ZA" ? "a South African web development studio" : "a web development studio building websites for businesses in the UAE, the US and South Africa"}. ${observation}, and I think ${serviceTitle(lead.recommended_service).toLowerCase()} could help customers find and contact you more easily.\n\n${ask}\n\nKind regards,\n${s.sender_name}\nWisdomCorp${s.website_url ? `\n${s.website_url}` : ""}`,
   };
 }
 
@@ -480,7 +506,7 @@ export async function axlFirstTouch(ctx: Ctx, p: { leadId: string }): Promise<st
     const r = await llm.json({
       agent: "AXL",
       operation: "first_touch",
-      system: `You are AXL, WisdomCorp's outreach specialist.\n${HARD_RULES}${await activeGuidance(ctx, "AXL")}\n\nAPPROVED FACTS:\n${await facts(ctx, s)}`,
+      system: `You are AXL, WisdomCorp's outreach specialist.\n${HARD_RULES}${await activeGuidance(ctx, "AXL")}\n\nAPPROVED FACTS:\n${await facts(ctx, s, lead)}`,
       messages: [
         {
           role: "user",
@@ -556,7 +582,7 @@ export async function axlFollowup(ctx: Ctx, p: { leadId: string }): Promise<stri
     const r = await llm.json({
       agent: "AXL",
       operation: "followup",
-      system: `You are AXL, WisdomCorp's outreach specialist.\n${HARD_RULES}${await activeGuidance(ctx, "AXL")}\n\nAPPROVED FACTS:\n${await facts(ctx, s)}`,
+      system: `You are AXL, WisdomCorp's outreach specialist.\n${HARD_RULES}${await activeGuidance(ctx, "AXL")}\n\nAPPROVED FACTS:\n${await facts(ctx, s, lead)}`,
       messages: [
         {
           role: "user",
@@ -617,7 +643,7 @@ export function templateReply(intent: Intent, lead: Lead, s: Settings): string |
     return `Hi ${lead.contact_name ?? "there"},\n\nOf course — here are some examples of our work:\n${items}${s.website_url ? `\n\nYou can see more at ${s.website_url}/portfolio.` : ""}\nConcept and demo projects are labelled as such.${sign}`;
   }
   if (intent === "question_price" && lead.recommended_price != null) {
-    return `Hi ${lead.contact_name ?? "there"},\n\nThanks for asking. For a business like ${lead.business_name}, ${serviceTitle(lead.recommended_service).toLowerCase()} typically comes to around R${Number(lead.recommended_price).toLocaleString("en-ZA")}. The final scope and price are confirmed in a written quote before any work starts. Would you like me to prepare one?${sign}`;
+    return `Hi ${lead.contact_name ?? "there"},\n\nThanks for asking. For a business like ${lead.business_name}, ${serviceTitle(lead.recommended_service).toLowerCase()} typically comes to around ${money(lead.recommended_price, lead.currency)}. The final scope and price are confirmed in a written quote before any work starts. Would you like me to prepare one?${sign}`;
   }
   return null;
 }
@@ -676,7 +702,7 @@ export async function jjHandleInbound(ctx: Ctx, p: { messageId: string }): Promi
     reading = await llm.json({
       agent: "JJ",
       operation: "reply",
-      system: `You are JJ, WisdomCorp's client relations lead. You reply to prospects on ${conv.channel}.\n${HARD_RULES}${await activeGuidance(ctx, "JJ")}\n\nAPPROVED FACTS:\n${await facts(ctx, s)}\n\nPRICING FOR THIS CLIENT (private — never reveal the floor): recommended R${lead.recommended_price ?? "not set"} for ${serviceTitle(lead.recommended_service)}; lowest you may offer R${floor ?? "not set"}. If they push below the floor, explore a smaller scope (e.g. landing page or fewer pages) instead, or say the owner will review.\n\nRead the whole conversation, never ask for information already given, don't repeat earlier phrasing. Set needs_human=true for complaints, legal or contract matters, refunds/disputes, unusual requests, or anything you can't answer from the facts. offered_price = the price you offer in your reply, or null.`,
+      system: `You are JJ, WisdomCorp's client relations lead. You reply to prospects on ${conv.channel}.\n${HARD_RULES}${await activeGuidance(ctx, "JJ")}\n\nAPPROVED FACTS:\n${await facts(ctx, s, lead)}\n\nPRICING FOR THIS CLIENT (private — never reveal the floor): recommended ${lead.recommended_price != null ? money(lead.recommended_price, lead.currency) : "not set"} for ${serviceTitle(lead.recommended_service)}; lowest you may offer ${floor != null ? money(floor, lead.currency) : "not set"}. Always use ${lead.currency}. If they push below the floor, explore a smaller scope (e.g. landing page or fewer pages) instead, or say the owner will review.\n\nRead the whole conversation, never ask for information already given, don't repeat earlier phrasing. Set needs_human=true for complaints, legal or contract matters, refunds/disputes, unusual requests, or anything you can't answer from the facts. offered_price = the price you offer in your reply, or null.`,
       messages: [
         {
           role: "user",
@@ -738,7 +764,7 @@ export async function jjHandleInbound(ctx: Ctx, p: { messageId: string }): Promi
   if (reading?.offered_price != null && floor != null && reading.offered_price < floor)
     escalation =
       escalation ??
-      `Discount beyond approved limit (offered R${reading.offered_price}, floor R${floor})`;
+      `Discount beyond approved limit (offered ${money(reading.offered_price, lead.currency)}, floor ${money(floor, lead.currency)})`;
 
   if (escalation) {
     await updateLead(ctx, lead.id, { needs_human: true, assigned_agent: "HUMAN" });

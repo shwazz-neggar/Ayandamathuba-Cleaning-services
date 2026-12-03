@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
-/** Scheduler entry point. Lovable Cloud cron calls this every few minutes with LOVABLE_CRON_SECRET. */
+/** Scheduler entry point. A cron service calls this every few minutes with CRON_SECRET. */
 async function tick(request: Request): Promise<Response> {
-  const denied = await authenticateCronRequest(request);
+  const { createCtx, logActivity, readEnv } = await import("@/server/outreach/ctx.server");
+  const { checkCronRequest } = await import("@/server/outreach/cron-auth.server");
+  const denied = await checkCronRequest(readEnv(), request);
   if (denied) return denied;
-  const { createCtx, logActivity } = await import("@/server/outreach/ctx.server");
   const { runTick } = await import("@/server/outreach/tick.server");
   const ctx = await createCtx();
   try {

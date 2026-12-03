@@ -11,7 +11,8 @@ import {
   input,
   Notice,
   PageHeader,
-  rand,
+  cash,
+  cashTotals,
   Stat,
   useAction,
   useDb,
@@ -80,16 +81,29 @@ function Finance() {
         </Notice>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Invoiced" value={rand(live.reduce((a, i) => a + Number(i.total), 0))} />
+        <Stat
+          label="Invoiced"
+          value={cashTotals(
+            live,
+            (i) => Number(i.total),
+            (i) => i.currency,
+          )}
+        />
         <Stat
           label="Collected"
-          value={rand(live.reduce((a, i) => a + Number(i.amount_paid), 0))}
+          value={cashTotals(
+            live,
+            (i) => Number(i.amount_paid),
+            (i) => i.currency,
+          )}
           tone="good"
         />
         <Stat
           label="Outstanding"
-          value={rand(
-            live.reduce((a, i) => a + Math.max(0, Number(i.total) - Number(i.amount_paid)), 0),
+          value={cashTotals(
+            live,
+            (i) => Math.max(0, Number(i.total) - Number(i.amount_paid)),
+            (i) => i.currency,
           )}
           tone="warn"
         />
@@ -142,7 +156,7 @@ function Finance() {
                       </Link>
                     )}
                   </div>
-                  <span className="font-semibold">{rand(q.total)}</span>
+                  <span className="font-semibold">{cash(q.total, q.currency)}</span>
                   <span className="text-xs text-muted-foreground">{when(q.created_at)}</span>
                   {q.status === "pending_approval" && (
                     <Link to="/admin/approvals" className={btn.outline}>
@@ -202,7 +216,7 @@ function InvoiceRow({
   const [method, setMethod] = useState("EFT");
   const [reference, setReference] = useState("");
   const { run, busy, view } = useAction();
-  const text = `Invoice ${i.number}\n${(i.items as { description: string; unit_price: number }[]).map((it) => `${it.description}: ${rand(it.unit_price)}`).join("\n")}\nTotal: ${rand(i.total)} (${i.currency})${i.due_date ? `\nDue: ${i.due_date}` : ""}${payment ? `\n\nHow to pay:\n${payment}` : ""}`;
+  const text = `Invoice ${i.number}\n${(i.items as { description: string; unit_price: number }[]).map((it) => `${it.description}: ${cash(it.unit_price, i.currency)}`).join("\n")}\nTotal: ${cash(i.total, i.currency)} (${i.currency})${i.due_date ? `\nDue: ${i.due_date}` : ""}${payment ? `\n\nHow to pay:\n${payment}` : ""}`;
   return (
     <li className="py-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -224,7 +238,8 @@ function InvoiceRow({
           )}
         </div>
         <span>
-          {rand(i.amount_paid)} / <span className="font-semibold">{rand(i.total)}</span>
+          {cash(i.amount_paid, i.currency)} /{" "}
+          <span className="font-semibold">{cash(i.total, i.currency)}</span>
         </span>
         <span className="text-xs text-muted-foreground">Due {i.due_date ?? "—"}</span>
         <button className={btn.outline} onClick={() => void navigator.clipboard?.writeText(text)}>

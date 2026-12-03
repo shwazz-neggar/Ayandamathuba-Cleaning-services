@@ -2,12 +2,16 @@
  * Hard guardrails. These live in code, not in prompts or the database, so no agent
  * (and no "strategy proposal") can rewrite them. Every outbound message passes here.
  */
+import { money } from "./markets";
 import type { Mode } from "./types";
 
 // POPIA (South Africa) and GDPR/PECR-style regimes: electronic direct marketing to a
 // prospect needs consent; a single approach to ASK for consent is the safe pattern.
+// The UAE (PDPL, TDRA marketing rules) is treated the same way, conservatively.
+// The USA (CAN-SPAM) allows follow-ups but requires an opt-out and a postal address.
 const CONSENT_FIRST = new Set([
   "ZA",
+  "AE",
   "GB",
   "IE",
   "DE",
@@ -137,10 +141,11 @@ export type ContentCheck = {
   missingOptOut: boolean;
 };
 
-/** Rand amounts written in a message, e.g. "R6 500", "R6,500.00", "ZAR 9000". */
+/** Amounts written in a message, e.g. "R6 500", "ZAR 9000", "$3,500", "USD 900", "AED 5,500". */
 export function extractAmounts(text: string): number[] {
   const out: number[] = [];
-  const rx = /\b(?:R|ZAR)\s?(\d{1,3}(?:[ ,\u00a0]\d{3})+|\d+)(?:\.\d{2})?\b/g;
+  const rx =
+    /(?:\b(?:R|ZAR|USD|AED)\s?|\bUS\$|\$)\s?(\d{1,3}(?:[ ,\u00a0]\d{3})+|\d+)(?:\.\d{2})?\b/g;
   for (const m of text.matchAll(rx)) {
     const n = Number(m[1]!.replace(/[ ,\u00a0]/g, ""));
     if (Number.isFinite(n) && n >= 100) out.push(n);
@@ -150,13 +155,16 @@ export function extractAmounts(text: string): number[] {
 
 export function checkContent(
   body: string,
-  opts: { kind: string; priceFloor: number | null },
+  opts: { kind: string; priceFloor: number | null; currency?: string },
 ): ContentCheck {
   const issues: string[] = [];
   for (const [rx, label] of BANNED) if (rx.test(body)) issues.push(label);
   const amounts = extractAmounts(body);
   const belowFloor = opts.priceFloor != null && amounts.some((a) => a < opts.priceFloor!);
-  if (belowFloor) issues.push(`Mentions a price below the approved floor (R${opts.priceFloor})`);
+  if (belowFloor)
+    issues.push(
+      `Mentions a price below the approved floor (${money(opts.priceFloor, opts.currency ?? "ZAR")})`,
+    );
   const needsOptOut = opts.kind === "first_touch" || opts.kind === "followup";
   const missingOptOut = needsOptOut && !/\bSTOP\b/.test(body);
   if (body.trim().length < 10) issues.push("Message is empty or too short");
@@ -181,8 +189,10 @@ export function decideSend(a: {
   channel: ChannelCheck;
   content: ContentCheck;
   escalation: string | null;
+  /** Deal value in the base currency, compared with the threshold. */
   dealValue: number | null;
   highValueThreshold: number;
+  baseCurrency?: string;
   dailyRemaining: number;
   ownerApproved: boolean;
 }): SendDecision {
@@ -208,7 +218,7 @@ export function decideSend(a: {
   if (a.escalation) approve.push(a.escalation);
   if (a.content.issues.length) approve.push(...a.content.issues);
   if (a.dealValue != null && a.dealValue >= a.highValueThreshold)
-    approve.push(`High-value deal (R${a.dealValue.toLocaleString("en-ZA")})`);
+    approve.push(`High-value deal (${money(a.dealValue, a.baseCurrency ?? "ZAR")})`);
   if ((a.kind === "first_touch" || a.kind === "followup") && a.dailyRemaining <= 0)
     approve.push("Daily outreach limit reached");
   return approve.length ? { action: "approve", reasons: approve } : { action: "send", reasons: [] };
@@ -232,4 +242,34 @@ export function withOptOut(body: string, kind: string): string {
   if ((kind === "first_touch" || kind === "followup") && !/\bSTOP\b/.test(body))
     return `${body.trimEnd()}\n\n${OPT_OUT_LINE}`;
   return body;
+}
+
+/**
+ * Legal footer for commercial email. CAN-SPAM requires a valid postal address in every
+ * marketing email to US recipients, so US outreach is blocked until the owner adds one.
+ */
+export function legalFooter(a: {
+  country: string | null | undefined;
+  channel: string;
+  kind: string;
+  businessAddress: string | null | undefined;
+}): { ok: true; footer: string | null } | { ok: false; reason: string } {
+  const commercial = a.kind === "first_touch" || a.kind === "followup";
+  if (!commercial || a.channel !== "email") return { ok: true, footer: null };
+  const address = a.businessAddress?.trim();
+  if ((a.country ?? "").toUpperCase() === "US" && !address)
+    return {
+      ok: false,
+      reason:
+        "US marketing email must include your postal address (CAN-SPAM). Add your business address in the Command Centre.",
+    };
+  return {
+    ok: true,
+    footer: address ? `WisdomCorp · ${address.replace(/\s*\n\s*/g, ", ")}` : null,
+  };
+}
+
+export function withFooter(body: string, footer: string | null): string {
+  if (!footer || body.includes(footer)) return body;
+  return `${body.trimEnd()}\n\n${footer}`;
 }

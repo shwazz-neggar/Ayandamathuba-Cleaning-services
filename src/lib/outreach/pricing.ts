@@ -3,6 +3,7 @@
  * business's estimated size, location and complexity, and never recommends below the
  * approved floor or below cost + minimum margin.
  */
+import { MARKETS, money } from "./markets";
 import type { PricingRule } from "./types";
 
 export type PriceInput = {
@@ -11,8 +12,15 @@ export type PriceInput = {
   city: string | null;
   country: string | null;
   websiteStatus: string;
+  /** Owner's hourly cost, in the base currency. */
   hourlyCost: number;
   minMarginPct: number;
+  /** Currency of the rule's prices (the lead's market). Defaults to ZAR. */
+  currency?: string;
+  /** Base-currency units per one unit of `currency`, to convert the hourly cost. */
+  fxToBase?: number;
+  /** Metro areas of the lead's market. Defaults to South Africa's. */
+  metros?: string[];
 };
 
 export type PriceResult = {
@@ -23,18 +31,8 @@ export type PriceResult = {
   expectedProfit: number;
   confidence: number;
   reason: string;
+  currency: string;
 };
-
-const METROS = [
-  "johannesburg",
-  "cape town",
-  "pretoria",
-  "durban",
-  "sandton",
-  "centurion",
-  "umhlanga",
-  "stellenbosch",
-];
 
 const round50 = (n: number) => Math.round(n / 50) * 50;
 
@@ -62,8 +60,11 @@ export function recommendPrice(i: PriceInput): PriceResult {
     notes.push("typical small business");
   }
 
+  const currency = i.currency ?? "ZAR";
+  const fx = i.fxToBase && i.fxToBase > 0 ? i.fxToBase : 1;
+  const metros = i.metros ?? MARKETS["ZA"]!.metros;
   const city = (i.city ?? "").toLowerCase();
-  if (METROS.some((m) => city.includes(m))) {
+  if (metros.some((m) => city.includes(m))) {
     mult += 0.08;
     notes.push("metro market (+8%)");
   }
@@ -75,7 +76,8 @@ export function recommendPrice(i: PriceInput): PriceResult {
   }
   if (i.websiteStatus !== "unknown") confidence += 10;
 
-  const cost = round50(hours * i.hourlyCost);
+  const hourly = i.hourlyCost / fx;
+  const cost = round50(hours * hourly);
   const costFloor = cost * (1 + i.minMarginPct / 100);
   const minimum = round50(Math.max(Number(i.rule.min_price), costFloor));
   const adjusted = round50(Number(i.rule.base_price) * mult);
@@ -94,7 +96,8 @@ export function recommendPrice(i: PriceInput): PriceResult {
     estimatedCost: cost,
     expectedProfit: recommended - cost,
     confidence: Math.max(10, Math.min(90, confidence)),
-    reason: `${i.rule.label}: base R${Number(i.rule.base_price).toLocaleString("en-ZA")}; ${notes.join("; ")}. Est. ${hours.toFixed(0)}h at R${i.hourlyCost}/h. Size adjustments use public review counts, not financial data.`,
+    reason: `${i.rule.label}: base ${money(i.rule.base_price, currency)}; ${notes.join("; ")}. Est. ${hours.toFixed(0)}h at ${money(Math.round(hourly), currency)}/h. Size adjustments use public review counts, not financial data.`,
+    currency,
   };
 }
 

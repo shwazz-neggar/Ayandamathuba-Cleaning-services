@@ -11,13 +11,15 @@ import {
   Card,
   Empty,
   Notice,
+  money,
   PageHeader,
-  rand,
   Stat,
   useAction,
+  useCan,
   useDb,
   when,
 } from "@/components/admin/kit";
+import { GoalCard } from "@/components/admin/goal-card";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/")({ component: Dashboard });
@@ -65,6 +67,8 @@ function Dashboard() {
     typeof Notification !== "undefined" ? Notification.permission : "unsupported",
   );
   const k = dash.data?.kpis;
+  const rand = (n: number) => money(n, k?.currency ?? "ZAR");
+  const canRun = useCan("approve");
   const mode = settings.data?.operating_mode as Mode | undefined;
 
   return (
@@ -101,19 +105,22 @@ function Dashboard() {
                 <BellRing className="h-4 w-4" /> Enable alerts
               </button>
             )}
-            <button
-              className={btn.primary}
-              disabled={!!busy}
-              onClick={() => run("plan", () => runAgent({ data: { action: "plan" } }))}
-            >
-              <Play className="h-4 w-4" /> {busy === "plan" ? "Working…" : "Run agents now"}
-            </button>
+            {canRun && (
+              <button
+                className={btn.primary}
+                disabled={!!busy}
+                onClick={() => run("plan", () => runAgent({ data: { action: "plan" } }))}
+              >
+                <Play className="h-4 w-4" /> {busy === "plan" ? "Working…" : "Run agents now"}
+              </button>
+            )}
           </>
         }
       />
       {view}
       {dash.error && <Notice tone="error">{(dash.error as Error).message}</Notice>}
-      {k && k.pendingApprovals > 0 && (
+      <GoalCard />
+      {k && k.pendingApprovals > 0 && canRun && (
         <Notice tone="warn">
           <Link to="/admin/approvals" className="font-semibold underline">
             {k.pendingApprovals} item{k.pendingApprovals > 1 ? "s" : ""} waiting for your approval

@@ -1,29 +1,38 @@
 /**
- * Server functions for the owner's Command Centre. This file is bundled for the browser too,
- * so server-only modules are imported dynamically inside handlers, and every handler checks
- * the caller's admin role on the server (never trusting client state).
+ * Server functions for the Command Centre. This file is bundled for the browser too, so
+ * server-only modules are imported dynamically inside handlers, and every handler checks the
+ * caller's team position on the server (never trusting client state).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function adminCtx(userId: string) {
+type Area = "read" | "crm" | "finance" | "approve" | "settings";
+
+/** Server context for a team member whose position allows `area`. */
+async function teamCtx(userId: string, area: Area) {
   const { createCtx } = await import("@/server/outreach/ctx.server");
-  const { isAdmin } = await import("@/server/outreach/admin.server");
+  const { requireArea } = await import("@/server/outreach/team.server");
   const ctx = await createCtx();
-  if (!(await isAdmin(ctx, userId))) throw new Error("Forbidden: only the owner/admin can do this");
-  return ctx;
+  const position = await requireArea(ctx, userId, area);
+  return Object.assign(ctx, { position });
 }
+const adminCtx = (userId: string) => teamCtx(userId, "settings");
 const admin = () => import("@/server/outreach/admin.server");
+const team = () => import("@/server/outreach/team.server");
 
 export const whoAmI = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { createCtx } = await import("@/server/outreach/ctx.server");
-    const { isAdmin } = await admin();
-    const ctx = await createCtx();
-    const adminExists = (await ctx.db.rpc("admin_exists")).data === true;
-    return { userId: context.userId, isAdmin: await isAdmin(ctx, context.userId), adminExists };
+    return (await team()).me(await createCtx(), context.userId);
+  });
+
+export const joinTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { createCtx } = await import("@/server/outreach/ctx.server");
+    return (await team()).joinTeam(await createCtx(), context.userId);
   });
 
 export const claimAdmin = createServerFn({ method: "POST" })
@@ -36,7 +45,7 @@ export const claimAdmin = createServerFn({ method: "POST" })
 
 export const getDashboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => (await admin()).dashboard(await adminCtx(context.userId)));
+  .handler(async ({ context }) => (await admin()).dashboard(await teamCtx(context.userId, "read")));
 
 export const getIntegrations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -65,7 +74,9 @@ export const runAgent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(AgentActionSchema)
   .handler(async ({ data, context }) => {
-    const ctx = await adminCtx(context.userId);
+    // Lead-level work is CRM; searching, planning and reviews spend money or steer the team.
+    const area: Area = "leadId" in data ? "crm" : "approve";
+    const ctx = await teamCtx(context.userId, area);
     try {
       return {
         ok: true,
@@ -90,7 +101,8 @@ export const decideApproval = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await adminCtx(context.userId);
+    const ctx = await teamCtx(context.userId, "approve");
+    await (await team()).requireApprovalRight(ctx, context.userId, data.approvalId);
     const { editedBody, editedSubject, note, ...rest } = data;
     return (await admin()).decideApproval(ctx, context.userId, {
       ...rest,
@@ -111,7 +123,7 @@ export const sendManualMessage = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await adminCtx(context.userId);
+    const ctx = await teamCtx(context.userId, "crm");
     const { subject, ...rest } = data;
     return (await admin()).sendManualMessage(ctx, context.userId, {
       ...rest,
@@ -134,7 +146,7 @@ export const recordPayment = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await adminCtx(context.userId);
+    const ctx = await teamCtx(context.userId, "finance");
     const { reference, paidAt, ...rest } = data;
     return (await admin()).recordPayment(ctx, context.userId, {
       ...rest,
@@ -147,7 +159,7 @@ export const invoiceFromQuote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ quoteId: z.string().uuid() }))
   .handler(async ({ data, context }) =>
-    (await admin()).invoiceFromQuote(await adminCtx(context.userId), data.quoteId),
+    (await admin()).invoiceFromQuote(await teamCtx(context.userId, "finance"), data.quoteId),
   );
 
 export const decideStrategy = createServerFn({ method: "POST" })
@@ -163,5 +175,163 @@ export const convertEnquiry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ enquiryId: z.string().uuid() }))
   .handler(async ({ data, context }) =>
-    (await admin()).convertEnquiry(await adminCtx(context.userId), data.enquiryId),
+    (await admin()).convertEnquiry(await teamCtx(context.userId, "crm"), data.enquiryId),
   );
+
+// ───────────────────────── Team ─────────────────────────
+const PositionSchema = z.enum(["manager", "sales", "finance", "viewer"]);
+
+export const getTeam = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = await teamCtx(context.userId, "read");
+    const t = await team();
+    const [overview, directory] = await Promise.all([t.teamOverview(ctx), t.teamDirectory(ctx)]);
+    return { ...overview, directory, canManage: ctx.position === "owner" };
+  });
+
+export const inviteMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      email: z.string().email().max(200),
+      position: PositionSchema,
+      displayName: z.string().max(80).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = await adminCtx(context.userId);
+    const { displayName, ...rest } = data;
+    return (await team()).inviteMember(ctx, context.userId, {
+      ...rest,
+      ...(displayName ? { displayName } : {}),
+    });
+  });
+
+export const updateMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      userId: z.string().uuid(),
+      position: PositionSchema.optional(),
+      active: z.boolean().optional(),
+      displayName: z.string().max(80).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = await adminCtx(context.userId);
+    return (await team()).updateMember(ctx, {
+      userId: data.userId,
+      ...(data.position ? { position: data.position } : {}),
+      ...(data.active !== undefined ? { active: data.active } : {}),
+      ...(data.displayName !== undefined ? { displayName: data.displayName } : {}),
+    });
+  });
+
+export const cancelInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ email: z.string().email().max(200) }))
+  .handler(async ({ data, context }) =>
+    (await team()).cancelInvite(await adminCtx(context.userId), data.email),
+  );
+
+// ───────────────────────── Personal assistant ─────────────────────────
+const assistant = () => import("@/server/outreach/assistant.server");
+
+export const getAssistant = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = await teamCtx(context.userId, "read");
+    const a = await assistant();
+    const [profile, history] = await Promise.all([
+      a.getAssistant(ctx, context.userId),
+      a.assistantHistory(ctx, context.userId),
+    ]);
+    return { profile, history, aiReady: !!ctx.env["ANTHROPIC_API_KEY"] };
+  });
+
+export const nameAssistant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      name: z.string().min(1).max(40),
+      personality: z.enum(["direct", "friendly", "detailed"]),
+    }),
+  )
+  .handler(async ({ data, context }) =>
+    (await assistant()).nameAssistant(await teamCtx(context.userId, "read"), context.userId, data),
+  );
+
+export const askAssistant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ text: z.string().min(1).max(4000) }))
+  .handler(async ({ data, context }) => {
+    const ctx = await teamCtx(context.userId, "read");
+    const { teamDirectory } = await team();
+    const me = (await teamDirectory(ctx)).find((p) => p.userId === context.userId);
+    try {
+      return {
+        ok: true as const,
+        ...(await (
+          await assistant()
+        ).assistantChat(
+          ctx,
+          { id: context.userId, position: ctx.position, name: me?.name ?? "you" },
+          data.text,
+        )),
+      };
+    } catch (e) {
+      return { ok: false as const, reply: e instanceof Error ? e.message : String(e), tools: [] };
+    }
+  });
+
+export const clearAssistantChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) =>
+    (await assistant()).clearHistory(await teamCtx(context.userId, "read"), context.userId),
+  );
+
+// ───────────────────────── Goals & tasks ─────────────────────────
+const goals = () => import("@/server/outreach/goal.server");
+
+export const getGoal = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => (await goals()).goalView(await teamCtx(context.userId, "read")));
+
+export const setGoal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      title: z.string().min(1).max(120),
+      target: z.number().positive().max(100_000_000),
+      currency: z.enum(["ZAR", "USD", "AED"]),
+      deadline: z.string().datetime({ offset: true }),
+    }),
+  )
+  .handler(async ({ data, context }) =>
+    (await goals()).setGoal(await teamCtx(context.userId, "approve"), context.userId, data),
+  );
+
+export const goalToTasks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) =>
+    (await goals()).planToTasks(await teamCtx(context.userId, "read"), context.userId),
+  );
+
+// ───────────────────────── Gmail connection ─────────────────────────
+const gmail = () => import("@/server/outreach/gmail-connect.server");
+
+export const getGmailConnection = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => (await gmail()).gmailConnection(await adminCtx(context.userId)));
+
+export const startGmailConnect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ origin: z.string().url().max(200) }))
+  .handler(async ({ data, context }) =>
+    (await gmail()).gmailConnectStart(await adminCtx(context.userId), context.userId, data.origin),
+  );
+
+export const disconnectGmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => (await gmail()).gmailDisconnect(await adminCtx(context.userId)));

@@ -22,15 +22,19 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAgentsRouteImport } from './routes/admin/agents'
 import { Route as AdminApprovalsRouteImport } from './routes/admin/approvals'
+import { Route as AdminAssistantRouteImport } from './routes/admin/assistant'
 import { Route as AdminEnquiriesRouteImport } from './routes/admin/enquiries'
 import { Route as AdminFinanceRouteImport } from './routes/admin/finance'
 import { Route as AdminInboxRouteImport } from './routes/admin/inbox'
 import { Route as AdminNotificationsRouteImport } from './routes/admin/notifications'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminTasksRouteImport } from './routes/admin/tasks'
+import { Route as AdminTeamRouteImport } from './routes/admin/team'
 import { Route as AdminLeadsIndexRouteImport } from './routes/admin/leads/index'
 import { Route as AdminLeadsIdRouteImport } from './routes/admin/leads/$id'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiWebhooksMetaRouteImport } from './routes/api/webhooks/meta'
+import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -97,6 +101,11 @@ const AdminApprovalsRoute = AdminApprovalsRouteImport.update({
   path: '/approvals',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminAssistantRoute = AdminAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminEnquiriesRoute = AdminEnquiriesRouteImport.update({
   id: '/enquiries',
   path: '/enquiries',
@@ -122,6 +131,16 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminTasksRoute = AdminTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminTeamRoute = AdminTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminLeadsIndexRoute = AdminLeadsIndexRouteImport.update({
   id: '/leads/',
   path: '/leads/',
@@ -142,6 +161,11 @@ const ApiWebhooksMetaRoute = ApiWebhooksMetaRouteImport.update({
   path: '/api/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOauthGoogleCallbackRoute = ApiOauthGoogleCallbackRouteImport.update({
+  id: '/api/oauth/google/callback',
+  path: '/api/oauth/google/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -156,16 +180,20 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/admin/agents': typeof AdminAgentsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
+  '/admin/assistant': typeof AdminAssistantRoute
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tasks': typeof AdminTasksRoute
+  '/admin/team': typeof AdminTeamRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/webhooks/meta': typeof ApiWebhooksMetaRoute
   '/admin/leads/': typeof AdminLeadsIndexRoute
+  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -179,16 +207,20 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/admin/agents': typeof AdminAgentsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
+  '/admin/assistant': typeof AdminAssistantRoute
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tasks': typeof AdminTasksRoute
+  '/admin/team': typeof AdminTeamRoute
   '/admin': typeof AdminIndexRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/webhooks/meta': typeof ApiWebhooksMetaRoute
   '/admin/leads': typeof AdminLeadsIndexRoute
+  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -204,16 +236,20 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/admin/agents': typeof AdminAgentsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
+  '/admin/assistant': typeof AdminAssistantRoute
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/inbox': typeof AdminInboxRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tasks': typeof AdminTasksRoute
+  '/admin/team': typeof AdminTeamRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/webhooks/meta': typeof ApiWebhooksMetaRoute
   '/admin/leads/': typeof AdminLeadsIndexRoute
+  '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -230,16 +266,20 @@ export interface FileRouteTypes {
     | '/terms'
     | '/admin/agents'
     | '/admin/approvals'
+    | '/admin/assistant'
     | '/admin/enquiries'
     | '/admin/finance'
     | '/admin/inbox'
     | '/admin/notifications'
     | '/admin/settings'
+    | '/admin/tasks'
+    | '/admin/team'
     | '/admin/'
     | '/admin/leads/$id'
     | '/api/cron/tick'
     | '/api/webhooks/meta'
     | '/admin/leads/'
+    | '/api/oauth/google/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -253,16 +293,20 @@ export interface FileRouteTypes {
     | '/terms'
     | '/admin/agents'
     | '/admin/approvals'
+    | '/admin/assistant'
     | '/admin/enquiries'
     | '/admin/finance'
     | '/admin/inbox'
     | '/admin/notifications'
     | '/admin/settings'
+    | '/admin/tasks'
+    | '/admin/team'
     | '/admin'
     | '/admin/leads/$id'
     | '/api/cron/tick'
     | '/api/webhooks/meta'
     | '/admin/leads'
+    | '/api/oauth/google/callback'
   id:
     | '__root__'
     | '/'
@@ -277,16 +321,20 @@ export interface FileRouteTypes {
     | '/terms'
     | '/admin/agents'
     | '/admin/approvals'
+    | '/admin/assistant'
     | '/admin/enquiries'
     | '/admin/finance'
     | '/admin/inbox'
     | '/admin/notifications'
     | '/admin/settings'
+    | '/admin/tasks'
+    | '/admin/team'
     | '/admin/'
     | '/admin/leads/$id'
     | '/api/cron/tick'
     | '/api/webhooks/meta'
     | '/admin/leads/'
+    | '/api/oauth/google/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -302,6 +350,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiWebhooksMetaRoute: typeof ApiWebhooksMetaRoute
+  ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -397,6 +446,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminApprovalsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/assistant': {
+      id: '/admin/assistant'
+      path: '/assistant'
+      fullPath: '/admin/assistant'
+      preLoaderRoute: typeof AdminAssistantRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/enquiries': {
       id: '/admin/enquiries'
       path: '/enquiries'
@@ -432,6 +488,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/tasks': {
+      id: '/admin/tasks'
+      path: '/tasks'
+      fullPath: '/admin/tasks'
+      preLoaderRoute: typeof AdminTasksRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/team': {
+      id: '/admin/team'
+      path: '/team'
+      fullPath: '/admin/team'
+      preLoaderRoute: typeof AdminTeamRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/leads/': {
       id: '/admin/leads/'
       path: '/leads'
@@ -460,17 +530,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/oauth/google/callback': {
+      id: '/api/oauth/google/callback'
+      path: '/api/oauth/google/callback'
+      fullPath: '/api/oauth/google/callback'
+      preLoaderRoute: typeof ApiOauthGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AdminRouteRouteChildren {
   AdminAgentsRoute: typeof AdminAgentsRoute
   AdminApprovalsRoute: typeof AdminApprovalsRoute
+  AdminAssistantRoute: typeof AdminAssistantRoute
   AdminEnquiriesRoute: typeof AdminEnquiriesRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminInboxRoute: typeof AdminInboxRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminTasksRoute: typeof AdminTasksRoute
+  AdminTeamRoute: typeof AdminTeamRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminLeadsIdRoute: typeof AdminLeadsIdRoute
   AdminLeadsIndexRoute: typeof AdminLeadsIndexRoute
@@ -479,11 +559,14 @@ interface AdminRouteRouteChildren {
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAgentsRoute: AdminAgentsRoute,
   AdminApprovalsRoute: AdminApprovalsRoute,
+  AdminAssistantRoute: AdminAssistantRoute,
   AdminEnquiriesRoute: AdminEnquiriesRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminInboxRoute: AdminInboxRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminTasksRoute: AdminTasksRoute,
+  AdminTeamRoute: AdminTeamRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminLeadsIdRoute: AdminLeadsIdRoute,
   AdminLeadsIndexRoute: AdminLeadsIndexRoute,
@@ -506,6 +589,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   ApiCronTickRoute: ApiCronTickRoute,
   ApiWebhooksMetaRoute: ApiWebhooksMetaRoute,
+  ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

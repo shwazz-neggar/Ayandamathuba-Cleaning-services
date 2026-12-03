@@ -23,6 +23,7 @@ const fixtures: Record<string, Record<string, unknown>[]> = {
       operating_mode: "supervised",
       agents_active: true,
       target_countries: ["ZA"],
+      fx_rates: { ZAR: 1, USD: 18, AED: 4.9 },
       target_cities: ["Pretoria"],
       industries: ["plumbers"],
       services_to_promote: ["business-website"],
@@ -56,6 +57,7 @@ const fixtures: Record<string, Record<string, unknown>[]> = {
       industry: "Plumber",
       city: "Pretoria",
       country: "ZA",
+      currency: "ZAR",
       stage: "contacted",
       lead_score: 80,
       email: "info@thabo.test",
@@ -150,6 +152,7 @@ const fixtures: Record<string, Record<string, unknown>[]> = {
       lead_id: LEAD_ID,
       items: [{ description: "Business Website", quantity: 1, unit_price: 16000 }],
       total: 16000,
+      currency: "ZAR",
       status: "sent",
       created_at: now,
       lead: { id: LEAD_ID, business_name: "Thabo's Plumbing" },
@@ -258,6 +261,38 @@ const fixtures: Record<string, Record<string, unknown>[]> = {
       active: true,
     },
   ],
+  market_prices: [
+    {
+      country: "US",
+      service_slug: "business-website",
+      currency: "USD",
+      base_price: 3500,
+      min_price: 2400,
+      updated_at: now,
+    },
+    {
+      country: "AE",
+      service_slug: "business-website",
+      currency: "AED",
+      base_price: 12000,
+      min_price: 8500,
+      updated_at: now,
+    },
+  ],
+  tasks: [
+    {
+      id: "77777777-7777-4777-8777-777777777777",
+      title: "Call Thabo about the quote",
+      details: "He asked about price",
+      status: "todo",
+      priority: "high",
+      assignee: "u1",
+      source: "planner",
+      lead_id: LEAD_ID,
+      due_at: null,
+      created_at: now,
+    },
+  ],
   conversations: [
     {
       id: "c1",
@@ -317,7 +352,51 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 const fns = vi.hoisted(() => ({
-  whoAmI: vi.fn(async () => ({ userId: "u1", isAdmin: true, adminExists: true })),
+  whoAmI: vi.fn(async () => ({
+    userId: "u1",
+    position: "owner",
+    isAdmin: true,
+    adminExists: true,
+    displayName: "Wisdom",
+    email: "owner@test",
+    invite: null,
+  })),
+  joinTeam: vi.fn(),
+  getTeam: vi.fn(async () => ({
+    members: [
+      {
+        user_id: "u2",
+        email: "sam@test",
+        display_name: "Sam",
+        position: "sales",
+        active: true,
+        created_at: now,
+      },
+    ],
+    invites: [],
+    directory: [
+      { userId: "u1", name: "Wisdom", position: "owner" },
+      { userId: "u2", name: "Sam", position: "sales" },
+    ],
+    canManage: true,
+  })),
+  inviteMember: vi.fn(async () => "Invite saved for lee@test"),
+  updateMember: vi.fn(async () => "Updated"),
+  cancelInvite: vi.fn(async () => "Invite cancelled"),
+  getAssistant: vi.fn(async () => ({ profile: null, history: [], aiReady: true })),
+  nameAssistant: vi.fn(async () => "Saved"),
+  askAssistant: vi.fn(async () => ({
+    ok: true,
+    reply: "**Start here:** call Thabo today.\n- Send the quote",
+    tools: [],
+  })),
+  clearAssistantChat: vi.fn(async () => "Cleared"),
+  getGoal: vi.fn(async () => ({ goal: null, plan: null })),
+  setGoal: vi.fn(async () => "Goal saved"),
+  goalToTasks: vi.fn(async () => "Added 3 tasks"),
+  getGmailConnection: vi.fn(async () => ({ account: null, viaSecrets: false })),
+  startGmailConnect: vi.fn(async () => ({ ok: false, message: "Add GMAIL_CLIENT_ID first." })),
+  disconnectGmail: vi.fn(),
   claimAdmin: vi.fn(),
   getDashboard: vi.fn(async () => ({
     kpis: {
@@ -340,6 +419,7 @@ const fns = vi.hoisted(() => ({
       outstanding: 8000,
       aiCostMonthUsd: 1.23,
       failedJobs: 1,
+      currency: "ZAR",
     },
     agents: ["DOOM", "ZOE", "AXL", "JJ", "JONES"].map((agent) => ({
       agent,
@@ -383,6 +463,9 @@ import { Route as Agents } from "./agents";
 import { Route as Enquiries } from "./enquiries";
 import { Route as Notifs } from "./notifications";
 import { Route as Settings } from "./settings";
+import { Route as Assistant } from "./assistant";
+import { Route as Tasks } from "./tasks";
+import { Route as Team } from "./team";
 
 function renderAt(path: string) {
   const root = createRootRoute({ component: Outlet });
@@ -409,6 +492,9 @@ function renderAt(path: string) {
       child("enquiries", Enquiries),
       child("notifications", Notifs),
       child("settings", Settings),
+      child("assistant", Assistant),
+      child("tasks", Tasks),
+      child("team", Team),
     ]),
   ]);
   const router = createRouter({
@@ -426,6 +512,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   updates.length = 0;
   vi.clearAllMocks();
+  fns.getAssistant.mockResolvedValue({ profile: null, history: [], aiReady: true });
 });
 afterEach(cleanup);
 
@@ -441,9 +528,15 @@ describe("Command Centre pages", () => {
     ["/admin/enquiries", /Lindiwe Bakery/],
     ["/admin/notifications", /Thabo needs you/],
     ["/admin/settings", /Approved price list/],
+    ["/admin/settings", /UAE and USA prices/],
+    ["/admin/settings", /Sign in with Google/],
+    ["/admin", /Set a profit goal/],
+    ["/admin/assistant", /Meet your personal AI/],
+    ["/admin/tasks", /Call Thabo about the quote/],
+    ["/admin/team", /Invite a co-worker/],
   ];
   for (const [path, text] of pages) {
-    it(`renders ${path}`, async () => {
+    it(`renders ${path} (${text.source})`, async () => {
       renderAt(path);
       expect(await screen.findByText(text, {}, { timeout: 4000 })).toBeTruthy();
     });
@@ -471,8 +564,8 @@ describe("Command Centre pages", () => {
     renderAt("/admin/settings");
     const cities = await screen.findByDisplayValue("Pretoria");
     fireEvent.change(cities, { target: { value: "Pretoria,  Cape Town ," } });
-    const countries = screen.getByDisplayValue("ZA");
-    fireEvent.change(countries, { target: { value: "za, bw" } });
+    fireEvent.click(screen.getByRole("button", { name: "United Arab Emirates" }));
+    fireEvent.click(screen.getByRole("button", { name: "United States" }));
     await act(async () => fireEvent.click(screen.getByText("Save settings")));
     await waitFor(() => expect(updates.find((u) => u.table === "outreach_settings")).toBeTruthy());
     const patch = updates.find((u) => u.table === "outreach_settings")!.patch as Record<
@@ -480,7 +573,7 @@ describe("Command Centre pages", () => {
       unknown
     >;
     expect(patch["target_cities"]).toEqual(["Pretoria", "Cape Town"]);
-    expect(patch["target_countries"]).toEqual(["ZA", "BW"]);
+    expect(patch["target_countries"]).toEqual(["ZA", "AE", "US"]);
     expect(patch).not.toHaveProperty("id");
   });
 
@@ -493,5 +586,82 @@ describe("Command Centre pages", () => {
       ),
     );
     await waitFor(() => expect(fns.runAgent).toHaveBeenCalledWith({ data: { action: "plan" } }));
+  });
+
+  it("names the personal AI, then chats with it", async () => {
+    fns.getAssistant
+      .mockResolvedValueOnce({ profile: null, history: [], aiReady: true })
+      .mockResolvedValue({
+        profile: { name: "Nova", personality: "friendly" },
+        history: [],
+        aiReady: true,
+      } as never);
+    renderAt("/admin/assistant");
+    fireEvent.change(await screen.findByPlaceholderText("e.g. Nova", {}, { timeout: 4000 }), {
+      target: { value: "Nova" },
+    });
+    fireEvent.click(screen.getByText("Friendly"));
+    await act(async () => fireEvent.click(screen.getByText(/Create Nova/)));
+    expect(fns.nameAssistant).toHaveBeenCalledWith({
+      data: { name: "Nova", personality: "friendly" },
+    });
+    const box = await screen.findByPlaceholderText("Ask Nova…", {}, { timeout: 4000 });
+    fireEvent.change(box, { target: { value: "What should I do today?" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+    expect(fns.askAssistant).toHaveBeenCalledWith({ data: { text: "What should I do today?" } });
+    expect(await screen.findByText("Start here:")).toBeTruthy();
+    expect(screen.getByText("Send the quote")).toBeTruthy();
+  });
+
+  it("warns honestly when the AI key is missing", async () => {
+    fns.getAssistant.mockResolvedValue({
+      profile: { name: "Nova", personality: "direct" },
+      history: [],
+      aiReady: false,
+    } as never);
+    renderAt("/admin/assistant");
+    expect(await screen.findByText(/needs the Claude API key/, {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it("invites a co-worker with a position", async () => {
+    renderAt("/admin/team");
+    const email = await screen.findByLabelText("Their email");
+    fireEvent.change(email, { target: { value: "lee@test" } });
+    fireEvent.change(screen.getByLabelText("Position"), { target: { value: "finance" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Invite$/ })));
+    expect(fns.inviteMember).toHaveBeenCalledWith({
+      data: { email: "lee@test", position: "finance" },
+    });
+    expect(await screen.findByText(/Send them this message/)).toBeTruthy();
+  });
+
+  it("sets the $3,000 by Monday goal", async () => {
+    renderAt("/admin");
+    const save = await screen.findByText("Save goal", {}, { timeout: 4000 });
+    await act(async () => fireEvent.click(save));
+    await waitFor(() => expect(fns.setGoal).toHaveBeenCalled());
+    const data = (fns.setGoal.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0]
+      .data;
+    expect(data).toMatchObject({ target: 3000, currency: "USD", title: "$3,000 profit by Monday" });
+    expect(new Date(String(data["deadline"])).getUTCDay()).toBe(1);
+  });
+
+  it("adds a task for myself", async () => {
+    renderAt("/admin/tasks");
+    const add = await screen.findByRole("button", { name: "Add task" }, { timeout: 4000 });
+    await act(async () => fireEvent.click(add));
+    fireEvent.change(screen.getByLabelText("What needs doing?"), {
+      target: { value: "Email Dubai leads" },
+    });
+    await act(async () => fireEvent.click(screen.getByText("Save task")));
+    const ins = updates.find((u) => u.table === "tasks")!.patch as Record<string, unknown>;
+    expect(ins).toMatchObject({ title: "Email Dubai leads", assignee: "u1", created_by: "u1" });
+  });
+
+  it("Connect Gmail explains missing Google credentials instead of pretending", async () => {
+    renderAt("/admin/settings");
+    const connect = await screen.findByRole("button", { name: "Connect Gmail" }, { timeout: 4000 });
+    await act(async () => fireEvent.click(connect));
+    expect(await screen.findByText("Add GMAIL_CLIENT_ID first.")).toBeTruthy();
   });
 });

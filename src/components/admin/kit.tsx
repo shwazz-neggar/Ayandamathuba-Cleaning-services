@@ -1,6 +1,6 @@
 /** Small, brand-consistent building blocks for the owner's Command Centre. */
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { STAGE_LABELS, type Stage } from "@/lib/outreach/types";
 
@@ -167,6 +167,62 @@ export function Notice({
     ok: "border-emerald-500/30 bg-emerald-500/10 text-emerald-800",
   }[tone];
   return <div className={cn("rounded-xl border px-3 py-2 text-sm", c)}>{children}</div>;
+}
+
+import { money } from "@/lib/outreach/markets";
+export { money };
+
+export type Position = "owner" | "manager" | "sales" | "finance" | "viewer";
+export type Area = "read" | "crm" | "finance" | "approve" | "settings";
+export type Me = {
+  userId: string;
+  position: Position;
+  displayName: string | null;
+  email: string | null;
+};
+/** Mirrors team_can() in the database. Only hides buttons; the server re-checks everything. */
+export function canDo(position: Position | null | undefined, area: Area): boolean {
+  if (!position) return false;
+  if (position === "owner") return true;
+  const allowed: Record<Exclude<Position, "owner">, Area[]> = {
+    manager: ["read", "crm", "finance", "approve"],
+    sales: ["read", "crm"],
+    finance: ["read", "finance"],
+    viewer: ["read"],
+  };
+  return allowed[position].includes(area);
+}
+export const POSITION_LABEL: Record<Position, string> = {
+  owner: "Owner",
+  manager: "Manager",
+  sales: "Sales",
+  finance: "Finance",
+  viewer: "Viewer",
+};
+const MeContext = createContext<Me | null>(null);
+export const MeProvider = MeContext.Provider;
+export function useMe(): Me {
+  return useContext(MeContext) ?? { userId: "", position: "owner", displayName: null, email: null };
+}
+export const useCan = (area: Area) => canDo(useMe().position, area);
+
+/** Amount in its own currency; "—" when empty. */
+export const cash = (n: number | string | null | undefined, currency: string | null | undefined) =>
+  n == null || n === "" ? "—" : money(Number(n), currency ?? "ZAR");
+
+/** Totals per currency, e.g. "R12 000 · $3,500". Never adds different currencies together. */
+export function cashTotals<T>(
+  rows: T[],
+  amount: (r: T) => number,
+  currency: (r: T) => string | null,
+) {
+  const by = new Map<string, number>();
+  for (const r of rows) {
+    const c = currency(r) ?? "ZAR";
+    by.set(c, (by.get(c) ?? 0) + (Number(amount(r)) || 0));
+  }
+  if (!by.size) return money(0, "ZAR");
+  return [...by.entries()].map(([c, n]) => money(n, c)).join(" · ");
 }
 
 export const rand = (n: number | string | null | undefined) =>

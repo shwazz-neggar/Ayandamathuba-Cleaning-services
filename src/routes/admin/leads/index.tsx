@@ -14,18 +14,20 @@ import {
   input,
   Notice,
   PageHeader,
-  rand,
+  cash,
+  cashTotals,
   StageBadge,
   useAction,
   useDb,
   when,
 } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
+import { currencyFor } from "@/lib/outreach/markets";
 
 export const Route = createFileRoute("/admin/leads/")({ component: Leads });
 
 const COLS =
-  "id,business_name,industry,city,stage,lead_score,email,phone,website_status,recommended_price,estimated_value,needs_human,opted_out,last_contacted_at,next_followup_at,updated_at,source";
+  "id,business_name,industry,city,stage,lead_score,email,phone,website_status,recommended_price,estimated_value,needs_human,opted_out,last_contacted_at,next_followup_at,updated_at,source,currency";
 
 function Leads() {
   const [view, setView] = useState<"list" | "board">("list");
@@ -143,6 +145,7 @@ type Row = {
   phone: string | null;
   recommended_price: number | null;
   estimated_value: number | null;
+  currency: string;
   needs_human: boolean;
   opted_out: boolean;
   last_contacted_at: string | null;
@@ -176,7 +179,7 @@ function LeadList({ rows }: { rows: Row[] }) {
                 {l.lead_score ?? "—"}
               </span>
               <span className="hidden w-24 text-right text-sm sm:block">
-                {rand(l.estimated_value ?? l.recommended_price)}
+                {cash(l.estimated_value ?? l.recommended_price, l.currency)}
               </span>
               <span className="hidden w-20 text-right text-xs text-muted-foreground md:block">
                 {when(l.updated_at)}
@@ -195,14 +198,22 @@ function Board({ rows }: { rows: Row[] }) {
       <div className="flex gap-3">
         {STAGES.map((s) => {
           const items = rows.filter((r) => r.stage === s);
-          const value = items.reduce((a, r) => a + Number(r.estimated_value ?? 0), 0);
+          const valued = items.filter((r) => Number(r.estimated_value ?? 0) > 0);
           return (
             <div key={s} className="w-64 shrink-0 rounded-2xl bg-muted/60 p-2">
               <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <span>
                   {STAGE_LABELS[s]} · {items.length}
                 </span>
-                {value > 0 && <span>{rand(value)}</span>}
+                {valued.length > 0 && (
+                  <span>
+                    {cashTotals(
+                      valued,
+                      (r) => Number(r.estimated_value),
+                      (r) => r.currency,
+                    )}
+                  </span>
+                )}
               </div>
               <div className="space-y-2">
                 {items.map((l) => (
@@ -261,6 +272,7 @@ function AddLead({ onDone }: { onDone: () => void }) {
         business_name: f.business_name.trim(),
         email: normalizeEmail(clean.email),
         source: "manual",
+        currency: currencyFor(f.country, "ZAR"),
         dedupe_key: leadDedupeKey({
           business_name: f.business_name,
           city: clean.city,
@@ -314,8 +326,16 @@ function AddLead({ onDone }: { onDone: () => void }) {
             placeholder="https://"
           />
         </Field>
-        <Field label="Country code">
-          <input className={input} value={f.country} maxLength={2} onChange={set("country")} />
+        <Field label="Country" hint="Prices and messages follow this country">
+          <select
+            className={input}
+            value={f.country}
+            onChange={(e) => setF({ ...f, country: e.target.value })}
+          >
+            <option value="ZA">South Africa (rand)</option>
+            <option value="AE">United Arab Emirates (dirham)</option>
+            <option value="US">United States (dollar)</option>
+          </select>
         </Field>
         {err && (
           <div className="sm:col-span-2">

@@ -15,8 +15,11 @@ import {
   checkContent,
   decideSend,
   inQuietHours,
+  legalFooter,
+  withFooter,
   withOptOut,
 } from "@/lib/outreach/policy";
+import { convert, parseFx, timezoneFor } from "@/lib/outreach/markets";
 import { negotiationFloor } from "@/lib/outreach/pricing";
 import {
   stageRank,
@@ -150,7 +153,13 @@ export async function queueOutbound(ctx: Ctx, i: OutboundInput): Promise<Outboun
   const { lead, settings } = i;
   const conversation =
     i.conversation ?? (await ensureConversation(ctx, lead.id, i.channel, i.address));
-  const body = withOptOut(i.body, i.kind);
+  const legal = legalFooter({
+    country: lead.country,
+    channel: i.channel,
+    kind: i.kind,
+    businessAddress: settings.business_address,
+  });
+  const body = withFooter(withOptOut(i.body, i.kind), legal.ok ? legal.footer : null);
   const floor =
     lead.recommended_price != null && lead.min_price != null
       ? negotiationFloor(
@@ -159,8 +168,12 @@ export async function queueOutbound(ctx: Ctx, i: OutboundInput): Promise<Outboun
           Number(settings.max_discount_pct),
         )
       : null;
-  const content = checkContent(body, { kind: i.kind, priceFloor: floor });
-  const channel = checkChannel({
+  const content = checkContent(body, {
+    kind: i.kind,
+    priceFloor: floor,
+    currency: lead.currency,
+  });
+  const channelRule = checkChannel({
     channel: i.channel,
     kind: i.kind,
     hasAddress: !!i.address,
@@ -169,6 +182,15 @@ export async function queueOutbound(ctx: Ctx, i: OutboundInput): Promise<Outboun
     lastInboundAt: conversation.last_inbound_at,
     now: ctx.now(),
   });
+  const channel = legal.ok ? channelRule : ({ ok: false, reason: legal.reason } as const);
+  if (!legal.ok)
+    await notify(ctx, {
+      kind: "setup_needed",
+      title: "Add your business address to email US leads",
+      body: legal.reason,
+      priority: "high",
+      dedupeKey: "setup:us-address",
+    });
   const decision = decideSend({
     mode: settings.operating_mode as Mode,
     kind: i.kind,
@@ -178,8 +200,18 @@ export async function queueOutbound(ctx: Ctx, i: OutboundInput): Promise<Outboun
     channel,
     content,
     escalation: i.escalation ?? null,
-    dealValue: lead.recommended_price != null ? Number(lead.recommended_price) : null,
+    dealValue:
+      lead.recommended_price != null
+        ? convert(
+            Number(lead.recommended_price),
+            lead.currency,
+            settings.currency,
+            parseFx(settings.fx_rates),
+            settings.currency,
+          )
+        : null,
     highValueThreshold: Number(settings.high_value_threshold),
+    baseCurrency: settings.currency,
     dailyRemaining: settings.daily_outreach_limit - (await outreachSentToday(ctx)),
     ownerApproved: !!i.ownerApproved,
   });
@@ -289,7 +321,12 @@ export async function sendMessage(ctx: Ctx, messageId: string): Promise<string> 
   }
   if (
     (msg.kind === "first_touch" || msg.kind === "followup") &&
-    inQuietHours(ctx.now(), settings.timezone, settings.quiet_hours_start, settings.quiet_hours_end)
+    inQuietHours(
+      ctx.now(),
+      timezoneFor(lead.country, lead.city, settings.timezone),
+      settings.quiet_hours_start,
+      settings.quiet_hours_end,
+    )
   ) {
     throw new Reschedule(60, "Quiet hours — will send later");
   }

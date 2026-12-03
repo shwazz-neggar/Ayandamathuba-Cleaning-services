@@ -17,6 +17,7 @@ import {
 } from "./agents.server";
 import { channelConfig, sendViaChannel } from "./channels.server";
 import { logActivity, must, notify, type Ctx } from "./ctx.server";
+import { money } from "@/lib/outreach/markets";
 import { getLlm } from "./llm.server";
 import { getSettings, sendMessage } from "./messaging.server";
 import { agentPerformance, computeKpis } from "./metrics.server";
@@ -35,7 +36,7 @@ export async function doomDailyReport(ctx: Ctx): Promise<string> {
     `Messages sent today: ${k.messagesSentToday}`,
     `Pipeline: ${k.qualified} qualified · ${k.contacted} contacted · ${k.replied + k.interested} replied/interested · ${k.negotiating} negotiating · ${k.won} won`,
     `Reply rate ${k.replyRate}% · conversion ${k.conversionRate}%`,
-    `Pipeline value R${k.pipelineValue.toLocaleString("en-ZA")} (estimates) · invoiced R${k.revenueWon.toLocaleString("en-ZA")} · collected R${k.revenueCollected.toLocaleString("en-ZA")}`,
+    `Pipeline value ${money(k.pipelineValue, k.currency)} (estimates) · invoiced ${money(k.revenueWon, k.currency)} · collected ${money(k.revenueCollected, k.currency)}`,
     `Waiting for your approval: ${k.pendingApprovals}`,
     `AI usage this month: $${k.aiCostMonthUsd}`,
     k.failedJobs ? `⚠ ${k.failedJobs} jobs failed permanently — see Agents → Jobs` : "",

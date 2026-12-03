@@ -19,6 +19,8 @@ import {
   when,
 } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
+import { MARKETS, parseFx } from "@/lib/outreach/markets";
+import { GmailCard } from "@/components/admin/gmail-card";
 
 export const Route = createFileRoute("/admin/settings")({ component: SettingsPage });
 
@@ -27,6 +29,7 @@ const AI_MODELS = [
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced cost" },
   { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — lowest cost" },
 ];
+const MARKET_CODES = ["ZA", "AE", "US"] as const;
 const list = (v: string[]) => v.join(", ");
 const parseList = (v: string) =>
   v
@@ -49,7 +52,9 @@ function SettingsPage() {
       ) : (
         <p className="text-sm text-muted-foreground">Loading…</p>
       )}
+      <GmailCard />
       <PricingRules />
+      <MarketPrices />
       <Integrations />
     </div>
   );
@@ -127,16 +132,40 @@ function SettingsForm({ initial }: { initial: Settings }) {
       </Card>
       <Card title="Targeting">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field
-            label="Countries (ISO codes)"
-            hint="e.g. ZA, BW, NA. South Africa and EU/UK use consent-first rules (one polite approach, no unanswered follow-ups)."
-          >
-            <input
-              className={input}
-              value={lists.target_countries}
-              onChange={(e) => setLists({ ...lists, target_countries: e.target.value })}
-            />
-          </Field>
+          <div>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Countries
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {MARKET_CODES.map((c) => {
+                const on = parseList(lists.target_countries)
+                  .map((x) => x.toUpperCase())
+                  .includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const cur = parseList(lists.target_countries).map((x) => x.toUpperCase());
+                      const next = on ? cur.filter((x) => x !== c) : [...cur, c];
+                      setLists({ ...lists, target_countries: list(next) });
+                    }}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+                      on ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                    )}
+                  >
+                    {MARKETS[c]!.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              UAE uses consent-first rules (one polite approach, no unanswered follow-ups). US
+              emails get your business address added (CAN-SPAM).
+            </span>
+          </div>
           <Field label="Cities" hint="Comma separated">
             <input
               className={input}
@@ -334,6 +363,20 @@ function SettingsForm({ initial }: { initial: Settings }) {
               onChange={num("hourly_cost")}
             />
           </Field>
+          {(["USD", "AED"] as const).map((cur) => (
+            <Field key={cur} label={`Rand per 1 ${cur}`} hint="Exchange rate for totals and costs">
+              <input
+                className={input}
+                type="number"
+                min={0.01}
+                step="0.01"
+                value={parseFx(f.fx_rates)[cur] ?? ""}
+                onChange={(e) =>
+                  set("fx_rates", { ...parseFx(f.fx_rates), ZAR: 1, [cur]: Number(e.target.value) })
+                }
+              />
+            </Field>
+          ))}
         </div>
       </Card>
       <Card title="Identity & AI">
@@ -374,7 +417,10 @@ function SettingsForm({ initial }: { initial: Settings }) {
               ))}
             </select>
           </Field>
-          <Field label="Business address">
+          <Field
+            label="Business address"
+            hint="Required for emails to US businesses: it is added to the bottom of each one (CAN-SPAM)."
+          >
             <textarea
               className={cn(input, "min-h-20")}
               value={f.business_address ?? ""}
@@ -511,7 +557,7 @@ function Integrations() {
   return (
     <Card title="Integrations">
       <p className="mb-3 text-sm text-muted-foreground">
-        Keys live only in Lovable Cloud secrets (server side) — they are never shown here or sent to
+        Keys live only in your app's secrets (server side) — they are never shown here or sent to
         the browser. A channel is only used when it is connected.
       </p>
       {view && <div className="mb-3">{view}</div>}
@@ -563,10 +609,10 @@ function Integrations() {
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{it.note}</p>
               {it.needs.length > 0 && (
-                <p className="mt-1 text-xs">
+                <p className="mt-1 flex flex-wrap items-center gap-1 text-xs">
                   Missing secrets:{" "}
                   {it.needs.map((n) => (
-                    <code key={n} className="mr-1 rounded bg-muted px-1">
+                    <code key={n} className="break-all rounded bg-muted px-1">
                       {n}
                     </code>
                   ))}
@@ -591,6 +637,107 @@ function Integrations() {
           <code className="break-all">{origin}/api/cron/tick</code>
         </div>
       </div>
+    </Card>
+  );
+}
+
+const MARKET_SERVICES: Record<string, string> = Object.fromEntries(
+  SERVICES.map((x) => [x.slug, x.title]),
+);
+
+function MarketPrices() {
+  const rows = useDb(["market-prices"], () =>
+    supabase
+      .from("market_prices")
+      .select("*")
+      .order("country")
+      .order("base_price", { ascending: false }),
+  );
+  const [edits, setEdits] = useState<Record<string, { base_price?: number; min_price?: number }>>(
+    {},
+  );
+  const { run, busy, view } = useAction();
+  const key = (r: { country: string; service_slug: string }) => `${r.country}:${r.service_slug}`;
+  return (
+    <Card
+      title="UAE and USA prices"
+      action={
+        Object.keys(edits).length > 0 && (
+          <button
+            className={btn.primary}
+            disabled={!!busy}
+            onClick={() =>
+              run("market-prices", async () => {
+                for (const [k, patch] of Object.entries(edits)) {
+                  const [country, slug] = k.split(":");
+                  const r = await supabase
+                    .from("market_prices")
+                    .update(patch)
+                    .eq("country", country!)
+                    .eq("service_slug", slug!);
+                  if (r.error) throw new Error(`${k}: ${r.error.message}`);
+                }
+                setEdits({});
+                await rows.refetch();
+                return "Prices saved";
+              })
+            }
+          >
+            Save prices
+          </button>
+        )
+      }
+    >
+      <p className="mb-3 text-sm text-muted-foreground">
+        Clients in these countries are quoted in their own currency from this list. South African
+        clients use the price list above.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="py-2">Market</th>
+              <th>Service</th>
+              <th>List price</th>
+              <th>Minimum</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {(rows.data ?? []).map((r) => {
+              const k = key(r);
+              return (
+                <tr key={k}>
+                  <td className="py-2 pr-2 font-medium">
+                    {MARKETS[r.country]?.label ?? r.country}
+                  </td>
+                  <td className="pr-2">{MARKET_SERVICES[r.service_slug] ?? r.service_slug}</td>
+                  {(["base_price", "min_price"] as const).map((col) => (
+                    <td key={col} className="pr-2">
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground">{r.currency}</span>
+                        <input
+                          className={input}
+                          type="number"
+                          min={1}
+                          aria-label={`${r.country} ${r.service_slug} ${col}`}
+                          value={edits[k]?.[col] ?? r[col]}
+                          onChange={(e) =>
+                            setEdits((x) => ({
+                              ...x,
+                              [k]: { ...x[k], [col]: Number(e.target.value) },
+                            }))
+                          }
+                        />
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {view && <div className="mt-3">{view}</div>}
     </Card>
   );
 }

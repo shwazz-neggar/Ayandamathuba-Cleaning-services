@@ -295,7 +295,7 @@ export async function sendViaChannel(
 ): Promise<SendResult> {
   if (!channelConfig(ctx.env)[channel])
     throw new ChannelError(
-      `${channel} is not connected — add its credentials in Lovable Cloud secrets`,
+      `${channel} is not connected — add its credentials in your app's secrets`,
       true,
     );
   switch (channel) {

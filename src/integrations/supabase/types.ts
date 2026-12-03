@@ -191,6 +191,81 @@ export type Database = {
           },
         ]
       }
+      assistant_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: number
+          meta: Json
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: number
+          meta?: Json
+          role: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: number
+          meta?: Json
+          role?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      assistants: {
+        Row: {
+          created_at: string
+          name: string
+          personality: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          name: string
+          personality?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          personality?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      channel_credentials: {
+        Row: {
+          account: string
+          connected_by: string | null
+          provider: string
+          secret: Json
+          updated_at: string
+        }
+        Insert: {
+          account: string
+          connected_by?: string | null
+          provider: string
+          secret: Json
+          updated_at?: string
+        }
+        Update: {
+          account?: string
+          connected_by?: string | null
+          provider?: string
+          secret?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           assigned_agent: string
@@ -237,6 +312,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      goals: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string
+          deadline: string
+          id: string
+          starts_at: string
+          status: string
+          target_profit: number
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          deadline: string
+          id?: string
+          starts_at?: string
+          status?: string
+          target_profit: number
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          deadline?: string
+          id?: string
+          starts_at?: string
+          status?: string
+          target_profit?: number
+          title?: string
+        }
+        Relationships: []
       }
       integration_status: {
         Row: {
@@ -378,6 +489,7 @@ export type Database = {
           contact_name: string | null
           country: string | null
           created_at: string
+          currency: string
           dedupe_key: string
           email: string | null
           enquiry_id: string | null
@@ -428,6 +540,7 @@ export type Database = {
           contact_name?: string | null
           country?: string | null
           created_at?: string
+          currency?: string
           dedupe_key: string
           email?: string | null
           enquiry_id?: string | null
@@ -478,6 +591,7 @@ export type Database = {
           contact_name?: string | null
           country?: string | null
           created_at?: string
+          currency?: string
           dedupe_key?: string
           email?: string | null
           enquiry_id?: string | null
@@ -517,6 +631,33 @@ export type Database = {
           website_status?: string
           website_url?: string | null
           whatsapp?: string | null
+        }
+        Relationships: []
+      }
+      market_prices: {
+        Row: {
+          base_price: number
+          country: string
+          currency: string
+          min_price: number
+          service_slug: string
+          updated_at: string
+        }
+        Insert: {
+          base_price: number
+          country: string
+          currency: string
+          min_price: number
+          service_slug: string
+          updated_at?: string
+        }
+        Update: {
+          base_price?: number
+          country?: string
+          currency?: string
+          min_price?: number
+          service_slug?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -648,6 +789,27 @@ export type Database = {
           },
         ]
       }
+      oauth_states: {
+        Row: {
+          created_at: string
+          redirect_uri: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          redirect_uri: string
+          state: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          redirect_uri?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       outreach_settings: {
         Row: {
           agents_active: boolean
@@ -657,6 +819,7 @@ export type Database = {
           daily_lead_target: number
           daily_outreach_limit: number
           followup_interval_days: number
+          fx_rates: Json
           high_value_threshold: number
           hourly_cost: number
           id: number
@@ -687,6 +850,7 @@ export type Database = {
           daily_lead_target?: number
           daily_outreach_limit?: number
           followup_interval_days?: number
+          fx_rates?: Json
           high_value_threshold?: number
           hourly_cost?: number
           id?: number
@@ -717,6 +881,7 @@ export type Database = {
           daily_lead_target?: number
           daily_outreach_limit?: number
           followup_interval_days?: number
+          fx_rates?: Json
           high_value_threshold?: number
           hourly_cost?: number
           id?: number
@@ -900,6 +1065,119 @@ export type Database = {
           },
         ]
       }
+      tasks: {
+        Row: {
+          assignee: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          dedupe_key: string | null
+          details: string | null
+          due_at: string | null
+          id: string
+          lead_id: string | null
+          priority: string
+          source: string
+          status: string
+          title: string
+        }
+        Insert: {
+          assignee?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dedupe_key?: string | null
+          details?: string | null
+          due_at?: string | null
+          id?: string
+          lead_id?: string | null
+          priority?: string
+          source?: string
+          status?: string
+          title: string
+        }
+        Update: {
+          assignee?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dedupe_key?: string | null
+          details?: string | null
+          due_at?: string | null
+          id?: string
+          lead_id?: string | null
+          priority?: string
+          source?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          display_name: string | null
+          email: string
+          invited_by: string | null
+          position: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          display_name?: string | null
+          email: string
+          invited_by?: string | null
+          position: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          invited_by?: string | null
+          position?: string
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          active: boolean
+          created_at: string
+          display_name: string | null
+          email: string
+          position: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          display_name?: string | null
+          email: string
+          position: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          position?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       // outreach:end
       enquiries: {
         Row: {
@@ -984,6 +1262,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      team_can: { Args: { _user_id: string; _area: string }; Returns: boolean }
+      team_position: { Args: { _user_id: string }; Returns: string | null }
       admin_exists: { Args: never; Returns: boolean }
       claim_first_admin: { Args: { _user_id: string }; Returns: boolean }
       claim_jobs: {

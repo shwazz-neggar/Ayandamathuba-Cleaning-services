@@ -10,6 +10,32 @@ The owner's **Command Centre** lives at `/admin` on the existing WisdomCorp site
 | **JJ** | Replies & negotiation | Reads the whole conversation, detects intent, drafts replies, handles price objections within your floor, and escalates legal/complaint/refund/contract/unusual messages to you |
 | **JONES** | Finance | Prices each lead (recommended price, minimum, estimated cost, expected profit, confidence, reason), drafts quotes for approval, creates invoices from accepted quotes, and records payments only when you confirm them |
 
+## Team, personal AIs and the profit goal
+
+- **Positions.** The person who claims the app is the **Owner**. The owner invites co-workers by email on **Team** and gives each one a position:
+
+  | Position | Can do |
+  |---|---|
+  | Owner | Everything, including settings, the team, and approving high-value deals, discounts beyond limits, quotes, contracts, refunds and disputes |
+  | Manager | Leads, outreach, quotes and invoices, setting goals, and approving routine messages (not deals, discounts, refunds or disputes) |
+  | Sales | Leads, conversations and outreach, plus their own tasks |
+  | Finance | Quotes, invoices and payments |
+  | Viewer | Read only |
+
+  Positions are enforced in the database (`team_can()` in RLS) and again on the server, not only in the UI. A co-worker joins by signing up with the invited email, confirming it, then pressing **Join the team**.
+- **My AI.** Everyone names their own assistant and picks a style: direct, friendly or detailed. It runs on Claude with tools that read the dashboard, goal plan, leads and tasks. Depending on the person's position, it can also create and update tasks, add leads, run an agent on a lead, or start lead discovery. Each tool is checked against the person's position when it runs. Chats are private to each person, limited to 40 messages an hour, and logged under API usage. Without `ANTHROPIC_API_KEY` it says so and does not pretend.
+- **Profit goal.** The dashboard card defaults to "$3,000 profit by Monday".
+  - Progress counts payments received since the goal started, times each deal's margin.
+  - It also shows the **expected** pipeline (deal profit × stage probability), and what the warm deals are worth if they all close.
+  - The outlook is honest. It shows "On track" only when the expected pipeline covers the remaining gap with a 25% cushion. Otherwise it shows "Possible, but tight" or "Unlikely".
+  - It lists ranked actions with expected value, puts closing warm deals and collecting unpaid invoices first, and works out how many cold contacts would be needed. **Add these to my tasks** turns the actions into tasks without duplicates.
+- **Markets.**
+  - South Africa (ZAR), UAE (AED) and the USA (USD), each with its own price list (Command Centre → UAE and USA prices), currency, time zone for quiet hours and phone format.
+  - The UAE is consent-first: one polite approach and no unanswered follow-ups.
+  - US marketing emails get your business postal address added, as CAN-SPAM requires. If that address is missing, the email is blocked and you are alerted.
+  - Totals are converted to rand with the exchange rates in Pricing & negotiation limits, and different currencies are never added together.
+- **Tasks.** A shared to-do list. Tasks can come from you, your AI or the goal plan. Owners and managers can assign tasks to others.
+
 ## How the pieces fit
 
 ```
@@ -20,8 +46,8 @@ Gmail polling (in tick) ──────────────────�
                      guardrails (policy.ts) ──► approval queue or send ──► Gmail / WhatsApp / Messenger / Instagram
 ```
 
-- **Runtime**: TanStack Start on Cloudflare Workers (Lovable's stack). Workers can't run long processes, so all background work goes through a Postgres job queue (`jobs`, `claim_jobs()` with `skip locked`), with retries (exponential backoff), dead-lettering with an owner alert, and duplicate prevention via dedupe keys.
-- **Security**: every new table has RLS that allows admins only (`has_role(auth.uid(),'admin')`). Server functions re-check the admin role on the server. API keys exist only as Lovable Cloud secrets read in `*.server.ts` files; a build check confirmed no key names or API hosts appear in the browser bundle.
+- **Runtime**: TanStack Start on Cloudflare Workers. Workers can't run long processes, so all background work goes through a Postgres job queue (`jobs`, `claim_jobs()` with `skip locked`), with retries (exponential backoff), dead-lettering with an owner alert, and duplicate prevention via dedupe keys.
+- **Security**: every table has RLS by position (`team_can(auth.uid(), area)`; the owner is the admin in `user_roles`). Server functions re-check the admin role on the server. API keys exist only as server secrets read in `*.server.ts` files; a build check confirmed no key names or API hosts appear in the browser bundle.
 - **First admin**: sign up at `/admin`, then enter the `ADMIN_SETUP_CODE` secret. This works once; a stranger who signs up first cannot become admin without the code.
 
 ## Operating modes
@@ -48,40 +74,47 @@ The approval rules, opt-out handling and honesty rules are **code**, not setting
 
 | Feature | Without any keys | Needs |
 |---|---|---|
-| Command Centre UI, CRM (list, pipeline, editable detail), approvals, finance, notifications, settings, enquiry → lead | ✅ | Supabase (already connected in Lovable) |
+| Command Centre UI, CRM, approvals, finance, notifications, settings, team, tasks, goals, enquiry → lead | ✅ | A Supabase project (free tier) |
 | Manual leads, pricing engine, quotes, invoices, payment recording | ✅ | — |
 | Rule-based scoring, templates and intent detection | ✅ | — |
 | AI drafting, intent reading, research summaries, weekly strategy proposals | Templates/rules used instead | `ANTHROPIC_API_KEY` |
 | Automatic lead discovery | Add leads manually or convert enquiries | `GOOGLE_PLACES_API_KEY` |
-| Email outreach, reading replies, owner alert emails | Messages wait in approvals; they cannot be sent | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` |
+| Email outreach, reading replies, owner alert emails | Messages wait in approvals; they cannot be sent | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, then press **Connect Gmail** (or set `GMAIL_REFRESH_TOKEN` + `GMAIL_SENDER` by hand) |
+| Personal AI chat | It explains that a key is needed | `ANTHROPIC_API_KEY` (an `AI_API_KEY` starting `sk-ant-` also works) |
 | WhatsApp | — | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` (+ `WHATSAPP_TEMPLATE_NAME` for messages outside 24h) |
 | Messenger / Instagram replies | — | `META_PAGE_ACCESS_TOKEN`, `META_PAGE_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` |
-| Scheduled runs | Use the **Run agents now** button | `LOVABLE_CRON_SECRET` plus a scheduled POST |
+| Scheduled runs | Use the **Run agents now** button | `CRON_SECRET` plus a scheduled POST |
 | Becoming admin | — | `ADMIN_SETUP_CODE` (any long random string you choose) |
 
 The **Command Centre → Integrations** panel shows which secrets are missing and has a free **Test** button for Gmail, WhatsApp, Meta and Claude. A channel that isn't configured is never used or reported as connected.
 
 ## Setup
 
-1. **Merge into Lovable.** Connect the Lovable project to GitHub (Lovable → GitHub → Connect), then merge branch `claude/wisdomcorp-ai-sales-agents-5w45mz` into the connected branch. Lovable then applies `drizzle/migrations/0001_outreach_system.sql` and regenerates `src/integrations/supabase/types.ts`.
-2. **Add secrets** in Lovable Cloud → Secrets. At minimum, add `ADMIN_SETUP_CODE`.
-3. **Claim admin.** Open `/admin`, create your account, confirm your email if asked, sign in, then enter the setup code.
-4. **Configure the Command Centre**: cities, industries, services, limits, sender name, owner email, website URL and payment instructions. Review the price list: hours × your hourly cost × (1 + margin) should sit below the list price, otherwise JONES flags it.
-5. **Schedule the tick.** Every 5 minutes, POST to `https://<your-domain>/api/cron/tick` with the header `Authorization: Bearer <LOVABLE_CRON_SECRET>`, using Lovable Cloud's scheduler or any cron service.
-6. Start in **Supervised** mode, switch agents on, and approve messages until you trust the drafts.
+1. **Database.** Create a free Supabase project and run the migrations in order in its SQL editor: `drizzle/migrations/0000_migration.sql`, `0001_outreach_system.sql`, then `0002_team_markets_assistant.sql`.
+2. **Host the app.** Deploy this repository (for example by importing it from GitHub into your host). Set these environment variables from Supabase → Project settings → API:
+   - `SUPABASE_URL` and `VITE_SUPABASE_URL`: the project URL.
+   - `SUPABASE_PUBLISHABLE_KEY` and `VITE_SUPABASE_PUBLISHABLE_KEY`: the anon/publishable key.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the service role key. Keep it server-side only.
+3. **Add secrets.** At minimum, add `ADMIN_SETUP_CODE`, any long random string you choose. Add `ANTHROPIC_API_KEY` for the AI, plus the others in the table above when you want them.
+4. **Claim owner.** Open `/admin`, create your account with your email, confirm it, sign in, then enter the setup code.
+5. **Connect Gmail.** In Command Centre, press **Connect Gmail** (see below).
+6. **Set up the business.** Configure the Command Centre: countries (SA, UAE, USA), cities, industries, limits, sender name, **business address** (needed for US email), and payment instructions. Review both price lists.
+7. **Invite co-workers** on **Team**. Everyone, including you, names their AI on **My AI**.
+8. **Schedule the tick.** Every 5 minutes, POST to `https://<your-domain>/api/cron/tick` with the header `Authorization: Bearer <CRON_SECRET>`, using any free cron service.
+9. **Go live gradually.** Start in **Supervised** mode, switch agents on, and approve messages until you trust the drafts.
 
 ### Getting the credentials (free tiers where available)
 
 - **Claude**: create a key at console.anthropic.com → `ANTHROPIC_API_KEY`. Opus 5.5 is the default for best judgement; Sonnet 5.5 or Haiku 5.5 cost less (Command Centre → AI model).
 - **Google Places**: in Google Cloud, enable **Places API (New)**, create an API key restricted to that API → `GOOGLE_PLACES_API_KEY`. Google Maps Platform bills per request beyond its monthly free allowance, so **set a daily quota cap and a budget alert** in Google Cloud to make sure nothing is spent beyond what you intend.
-- **Gmail**:
-  1. In Google Cloud, enable the Gmail API.
-  2. Set up an OAuth consent screen and add yourself as a user.
-  3. Create a *Web application* OAuth client with redirect URI `https://developers.google.com/oauthplayground`.
-  4. In the OAuth Playground, choose "Use your own OAuth credentials", authorise the scopes `https://www.googleapis.com/auth/gmail.send` and `https://www.googleapis.com/auth/gmail.readonly`, and exchange the code for a refresh token.
-  5. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and `GMAIL_SENDER` (the address you authorised).
+- **Gmail** (one-time setup, then a button):
+  1. In Google Cloud, create a project and enable the Gmail API.
+  2. Set up the OAuth consent screen (External) and add yourself as a test user.
+  3. Create a *Web application* OAuth client with the redirect URI `https://<your-domain>/api/oauth/google/callback`. The Gmail card in Command Centre shows the exact URL.
+  4. Set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`, then press **Connect Gmail** and sign in with the mailbox to send from.
+  5. The refresh token is stored in `channel_credentials`, which only the server can read, and is revoked when you press Disconnect.
 
-  Refresh tokens for apps left in **Testing** status expire after 7 days. Set the consent screen's publishing status to *In production*; for your own account you can accept the "unverified app" warning.
+  Refresh tokens for apps left in **Testing** status expire after 7 days. Set the consent screen to *In production*; for your own account you can accept the "unverified app" warning.
 - **WhatsApp Cloud API** (Meta for Developers → your app → WhatsApp):
   1. Take the phone number ID and a permanent System User token, and set them as `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_TOKEN`.
   2. Set the webhook callback to `https://<your-domain>/api/webhooks/meta`, with a verify token you choose (also set it as `META_VERIFY_TOKEN`), and subscribe to `messages`.

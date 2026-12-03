@@ -5,6 +5,7 @@
  */
 import { normalizeEmail, normalizePhone, leadDedupeKey } from "@/lib/outreach/normalize";
 import { withOptOut } from "@/lib/outreach/policy";
+import { money } from "@/lib/outreach/markets";
 import type { Json } from "@/integrations/supabase/types";
 import {
   axlFirstTouch,
@@ -16,6 +17,7 @@ import {
   zoeResearch,
 } from "./agents.server";
 import { channelConfig } from "./channels.server";
+import { cronSecret } from "./cron-auth.server";
 import { logActivity, must, type Ctx } from "./ctx.server";
 import { AI_MODELS } from "./llm.server";
 import { advanceStage, getLead, getSettings, queueOutbound, updateLead } from "./messaging.server";
@@ -38,7 +40,7 @@ export async function claimAdmin(
 ): Promise<{ ok: boolean; message: string }> {
   const expected = ctx.env["ADMIN_SETUP_CODE"];
   if (!expected)
-    return { ok: false, message: "Set the ADMIN_SETUP_CODE secret in Lovable Cloud first." };
+    return { ok: false, message: "Set the ADMIN_SETUP_CODE secret in your app's settings first." };
   if (!timingSafeEqualStr(code.trim(), expected))
     return { ok: false, message: "That setup code is not correct." };
   const r = await ctx.db.rpc("claim_first_admin", { _user_id: userId });
@@ -102,8 +104,8 @@ export async function integrations(ctx: Ctx) {
       "gmail",
       "Gmail (send & read email)",
       ch["email"]!,
-      ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER"],
-      "Needed for email outreach, replies and owner alerts.",
+      ch["email"] ? [] : ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET"],
+      "Add the two Google OAuth secrets, then press Connect Gmail and sign in. Needed for email outreach, replies and owner alerts.",
     ),
     item(
       "whatsapp",
@@ -122,8 +124,8 @@ export async function integrations(ctx: Ctx) {
     item(
       "cron",
       "Scheduler (cron → /api/cron/tick)",
-      !!e["LOVABLE_CRON_SECRET"],
-      ["LOVABLE_CRON_SECRET"],
+      !!cronSecret(e),
+      cronSecret(e) ? [] : ["CRON_SECRET"],
       "Runs agents every few minutes. Without it, use “Run now” buttons.",
     ),
   ];
@@ -213,10 +215,10 @@ export async function testIntegration(
       };
     if (id === "cron")
       return {
-        ok: !!e["LOVABLE_CRON_SECRET"],
-        detail: e["LOVABLE_CRON_SECRET"]
+        ok: !!cronSecret(e),
+        detail: cronSecret(e)
           ? "Secret is set; check the last tick time on the dashboard."
-          : "LOVABLE_CRON_SECRET is not set",
+          : "CRON_SECRET is not set",
       };
     return { ok: false, detail: "Unknown integration" };
   } catch (err) {
@@ -385,10 +387,10 @@ export async function decideApproval(
     const items = (quote.items as { description: string; quantity: number; unit_price: number }[])
       .map(
         (it) =>
-          `- ${it.description}: R${Number(it.unit_price).toLocaleString("en-ZA")}${it.quantity > 1 ? ` × ${it.quantity}` : ""}`,
+          `- ${it.description}: ${money(it.unit_price, quote.currency)}${it.quantity > 1 ? ` × ${it.quantity}` : ""}`,
       )
       .join("\n");
-    const body = `Hi ${lead.contact_name ?? "there"},\n\nAs promised, here is our quotation ${quote.number}:\n${items}\nTotal: R${Number(quote.total).toLocaleString("en-ZA")} (${quote.currency})${quote.valid_until ? `\nValid until: ${quote.valid_until}` : ""}\n\nThe scope is confirmed in writing before any work starts. Just reply to this message to go ahead or if you have any questions.\n\nKind regards,\n${s.sender_name}\nWisdomCorp`;
+    const body = `Hi ${lead.contact_name ?? "there"},\n\nAs promised, here is our quotation ${quote.number}:\n${items}\nTotal: ${money(quote.total, quote.currency)} (${quote.currency})${quote.valid_until ? `\nValid until: ${quote.valid_until}` : ""}\n\nThe scope is confirmed in writing before any work starts. Just reply to this message to go ahead or if you have any questions.\n\nKind regards,\n${s.sender_name}\nWisdomCorp`;
     const res = await queueOutbound(ctx, {
       lead,
       settings: s,
@@ -485,7 +487,7 @@ export async function recordPayment(
     ctx,
     "JONES",
     "payment_recorded",
-    `Owner recorded R${i.amount.toLocaleString("en-ZA")} on ${inv.number} — invoice ${inv.status.replace("_", " ")}`,
+    `Owner recorded ${money(i.amount, inv.currency)} on ${inv.number} — invoice ${inv.status.replace("_", " ")}`,
     { leadId: lead.id },
   );
   if (inv.status === "paid" && lead.stage !== "won") {

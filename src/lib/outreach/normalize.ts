@@ -15,6 +15,7 @@ const COUNTRY_DIAL: Record<string, string> = {
   NA: "264",
   GB: "44",
   US: "1",
+  AE: "971",
   AU: "61",
   ZW: "263",
 };
@@ -26,10 +27,13 @@ export function normalizePhone(
 ): string | null {
   if (!phone) return null;
   let digits = phone.replace(/[^\d+]/g, "");
+  const cc = (country ?? "").toUpperCase();
   if (digits.startsWith("+")) digits = digits.slice(1);
+  else if (cc === "US" && /^\d{10}$/.test(digits))
+    digits = `1${digits}`; // (212) 555-0147
   else if (digits.startsWith("00")) digits = digits.slice(2);
   else if (digits.startsWith("0")) {
-    const dial = COUNTRY_DIAL[(country ?? "").toUpperCase()];
+    const dial = COUNTRY_DIAL[cc];
     if (!dial) return null;
     digits = dial + digits.slice(1);
   }

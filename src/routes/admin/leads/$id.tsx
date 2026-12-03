@@ -13,7 +13,7 @@ import {
   input,
   Notice,
   PageHeader,
-  rand,
+  cash,
   StageBadge,
   useAction,
   useDb,
@@ -60,7 +60,7 @@ const TEXT_FIELDS: [keyof Editable, string, string?][] = [
   ["contact_name", "Contact person"],
   ["industry", "Industry"],
   ["city", "City"],
-  ["country", "Country (ISO code)"],
+  ["country", "Country (ZA, AE or US)"],
   ["address", "Address"],
   ["email", "Email", "email"],
   ["phone", "Phone"],
@@ -76,7 +76,7 @@ const NUM_FIELDS: [keyof Editable, string][] = [
   ["lead_score", "Lead score (1–100)"],
   ["recommended_price", "Recommended price (R)"],
   ["min_price", "Minimum price (R)"],
-  ["estimated_value", "Estimated deal value (R)"],
+  ["estimated_value", "Estimated deal value (in the client's currency)"],
   ["actual_value", "Actual deal value (R)"],
 ];
 
@@ -106,7 +106,7 @@ function LeadPage() {
   const quotes = useDb(["lead-quotes", id], () =>
     supabase
       .from("quotes")
-      .select("id,number,total,status,created_at")
+      .select("id,number,total,currency,status,created_at")
       .eq("lead_id", id)
       .order("created_at", { ascending: false }),
   );
@@ -208,13 +208,15 @@ function LeadPage() {
             ) : (
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 <dt className="text-muted-foreground">Recommended</dt>
-                <dd className="text-right font-semibold">{rand(l.recommended_price)}</dd>
+                <dd className="text-right font-semibold">
+                  {cash(l.recommended_price, l.currency)}
+                </dd>
                 <dt className="text-muted-foreground">Minimum</dt>
-                <dd className="text-right">{rand(l.min_price)}</dd>
+                <dd className="text-right">{cash(l.min_price, l.currency)}</dd>
                 <dt className="text-muted-foreground">Estimated cost</dt>
-                <dd className="text-right">{rand(l.estimated_cost)}</dd>
+                <dd className="text-right">{cash(l.estimated_cost, l.currency)}</dd>
                 <dt className="text-muted-foreground">Expected profit</dt>
-                <dd className="text-right">{rand(l.expected_profit)}</dd>
+                <dd className="text-right">{cash(l.expected_profit, l.currency)}</dd>
                 <dt className="text-muted-foreground">Confidence</dt>
                 <dd className="text-right">{l.price_confidence ?? "—"}%</dd>
                 <dd className="col-span-2 text-xs text-muted-foreground">{l.price_reason}</dd>
@@ -228,7 +230,7 @@ function LeadPage() {
                       {q.number}
                     </Link>
                     <span>
-                      {rand(q.total)} · {q.status.replace("_", " ")}
+                      {cash(q.total, q.currency)} · {q.status.replace("_", " ")}
                     </span>
                   </li>
                 ))}

@@ -11,20 +11,55 @@ export type Ctx = {
   env: Env;
   fetch: typeof fetch;
   now: () => Date;
+  /** Looks up a signed-up user's email and whether they confirmed it (Supabase Auth admin API). */
+  authUser: (id: string) => Promise<{ email: string | null; confirmed: boolean } | null>;
 };
 
 export function readEnv(): Env {
   return typeof process !== "undefined" ? (process.env as Env) : {};
 }
 
+/** Accepts the AI_API_KEY name too when it holds an Anthropic key. */
+export function withKeyAliases(env: Env): Env {
+  const out = { ...env };
+  if (!out["ANTHROPIC_API_KEY"] && out["AI_API_KEY"]?.startsWith("sk-ant-"))
+    out["ANTHROPIC_API_KEY"] = out["AI_API_KEY"];
+  return out;
+}
+
 export async function createCtx(): Promise<Ctx> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return {
+  const ctx: Ctx = {
     db: supabaseAdmin as unknown as Db,
-    env: readEnv(),
+    env: withKeyAliases(readEnv()),
     fetch: (...a) => fetch(...a),
     now: () => new Date(),
+    authUser: async (id) => {
+      const r = await supabaseAdmin.auth.admin.getUserById(id);
+      if (r.error || !r.data.user) return null;
+      return { email: r.data.user.email ?? null, confirmed: !!r.data.user.email_confirmed_at };
+    },
   };
+  await loadConnectedAccounts(ctx);
+  return ctx;
+}
+
+/**
+ * Mailboxes connected with the in-app "Connect Gmail" button are stored server-side
+ * (channel_credentials, service role only). Secrets set by hand take priority.
+ */
+export async function loadConnectedAccounts(ctx: Ctx): Promise<void> {
+  if (ctx.env["GMAIL_REFRESH_TOKEN"]) return;
+  const r = await ctx.db
+    .from("channel_credentials")
+    .select("account,secret")
+    .eq("provider", "gmail")
+    .maybeSingle();
+  const secret = (r.data?.secret ?? {}) as Record<string, unknown>;
+  if (r.data && typeof secret["refresh_token"] === "string") {
+    ctx.env["GMAIL_REFRESH_TOKEN"] = secret["refresh_token"];
+    ctx.env["GMAIL_SENDER"] = r.data.account;
+  }
 }
 
 /** Throws a readable error for a failed Supabase call; returns data otherwise. */
