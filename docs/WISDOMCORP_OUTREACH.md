@@ -105,7 +105,7 @@ The **Command Centre → Integrations** panel shows which secrets are missing an
 ```bash
 bun run test                                  # pure logic + admin page rendering
 PGHOST=… PGPORT=… PGUSER=… bun run test       # also runs the engine end-to-end against real Postgres
-PGHOST=… PGPORT=… PGUSER=… scripts/sql-tests/run.sh   # migration constraints, RLS, queue, triggers
+PGHOST=… PGPORT=… PGUSER=… bash scripts/sql-tests/run.sh  # migration constraints, RLS, queue, triggers
 ```
 
 The engine tests run the real agent code against a real Postgres database with the real migrations applied. Only Google, Gmail, websites and Anthropic are simulated, via an injected `fetch`. They cover:

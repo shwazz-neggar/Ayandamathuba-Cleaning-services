@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Applies every migration to a fresh database and runs the SQL assertions.
-# Usage: PGHOST=/path PGPORT=5432 PGUSER=postgres scripts/sql-tests/run.sh
+# Usage: PGHOST=/path PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/run.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DB=wc_sqltest_$$
