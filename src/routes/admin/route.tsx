@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Bell,
   Bot,
+  Brain,
   CheckSquare,
   Gauge,
   Inbox,
@@ -54,6 +55,7 @@ type NavItem = {
 };
 const NAV: NavItem[] = [
   { to: "/admin", label: "Dashboard", icon: Gauge, area: "read", exact: true },
+  { to: "/admin/zoe", label: "Z.O.E command", icon: Brain, area: "read" },
   { to: "/admin/assistant", label: "My AI", icon: Sparkles, area: "read" },
   { to: "/admin/tasks", label: "Tasks", icon: ListTodo, area: "read", badge: "tasks" },
   {

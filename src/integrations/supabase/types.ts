@@ -1178,6 +1178,154 @@ export type Database = {
         }
         Relationships: []
       }
+      zoe_events: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          operation_id: string
+          text: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          kind: string
+          operation_id: string
+          text: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          kind?: string
+          operation_id?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zoe_events_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "zoe_operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zoe_memory: {
+        Row: {
+          category: string
+          content: string
+          created_at: string
+          created_by: string | null
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          operation_id: string | null
+          proposed_by: string
+          status: string
+        }
+        Insert: {
+          category: string
+          content: string
+          created_at?: string
+          created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          operation_id?: string | null
+          proposed_by?: string
+          status?: string
+        }
+        Update: {
+          category?: string
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          operation_id?: string | null
+          proposed_by?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zoe_memory_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "zoe_operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zoe_operations: {
+        Row: {
+          assigned_to: string
+          assignee: string | null
+          command: string
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          decided_at: string | null
+          decided_by: string | null
+          error: string | null
+          feedback: string | null
+          id: string
+          module: string
+          needs_approval: boolean
+          pending_actions: Json
+          priority: string
+          result: string | null
+          started_at: string | null
+          status: string
+          title: string
+          tools_used: string[]
+        }
+        Insert: {
+          assigned_to?: string
+          assignee?: string | null
+          command: string
+          completed_at?: string | null
+          created_at?: string
+          created_by: string
+          decided_at?: string | null
+          decided_by?: string | null
+          error?: string | null
+          feedback?: string | null
+          id?: string
+          module?: string
+          needs_approval?: boolean
+          pending_actions?: Json
+          priority?: string
+          result?: string | null
+          started_at?: string | null
+          status?: string
+          title: string
+          tools_used?: string[]
+        }
+        Update: {
+          assigned_to?: string
+          assignee?: string | null
+          command?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          error?: string | null
+          feedback?: string | null
+          id?: string
+          module?: string
+          needs_approval?: boolean
+          pending_actions?: Json
+          priority?: string
+          result?: string | null
+          started_at?: string | null
+          status?: string
+          title?: string
+          tools_used?: string[]
+        }
+        Relationships: []
+      }
       // outreach:end
       enquiries: {
         Row: {

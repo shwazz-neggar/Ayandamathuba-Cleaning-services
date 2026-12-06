@@ -30,6 +30,7 @@ import { Route as AdminNotificationsRouteImport } from './routes/admin/notificat
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminTasksRouteImport } from './routes/admin/tasks'
 import { Route as AdminTeamRouteImport } from './routes/admin/team'
+import { Route as AdminZoeRouteImport } from './routes/admin/zoe'
 import { Route as AdminLeadsIndexRouteImport } from './routes/admin/leads/index'
 import { Route as AdminLeadsIdRouteImport } from './routes/admin/leads/$id'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
@@ -141,6 +142,11 @@ const AdminTeamRoute = AdminTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminZoeRoute = AdminZoeRouteImport.update({
+  id: '/zoe',
+  path: '/zoe',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminLeadsIndexRoute = AdminLeadsIndexRouteImport.update({
   id: '/leads/',
   path: '/leads/',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
   '/admin/team': typeof AdminTeamRoute
+  '/admin/zoe': typeof AdminZoeRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/api/cron/tick': typeof ApiCronTickRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
   '/admin/team': typeof AdminTeamRoute
+  '/admin/zoe': typeof AdminZoeRoute
   '/admin': typeof AdminIndexRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/api/cron/tick': typeof ApiCronTickRoute
@@ -244,6 +252,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
   '/admin/team': typeof AdminTeamRoute
+  '/admin/zoe': typeof AdminZoeRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$id': typeof AdminLeadsIdRoute
   '/api/cron/tick': typeof ApiCronTickRoute
@@ -274,6 +283,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/tasks'
     | '/admin/team'
+    | '/admin/zoe'
     | '/admin/'
     | '/admin/leads/$id'
     | '/api/cron/tick'
@@ -301,6 +311,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/tasks'
     | '/admin/team'
+    | '/admin/zoe'
     | '/admin'
     | '/admin/leads/$id'
     | '/api/cron/tick'
@@ -329,6 +340,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/tasks'
     | '/admin/team'
+    | '/admin/zoe'
     | '/admin/'
     | '/admin/leads/$id'
     | '/api/cron/tick'
@@ -502,6 +514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTeamRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/zoe': {
+      id: '/admin/zoe'
+      path: '/zoe'
+      fullPath: '/admin/zoe'
+      preLoaderRoute: typeof AdminZoeRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/leads/': {
       id: '/admin/leads/'
       path: '/leads'
@@ -551,6 +570,7 @@ interface AdminRouteRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTasksRoute: typeof AdminTasksRoute
   AdminTeamRoute: typeof AdminTeamRoute
+  AdminZoeRoute: typeof AdminZoeRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminLeadsIdRoute: typeof AdminLeadsIdRoute
   AdminLeadsIndexRoute: typeof AdminLeadsIndexRoute
@@ -567,6 +587,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTasksRoute: AdminTasksRoute,
   AdminTeamRoute: AdminTeamRoute,
+  AdminZoeRoute: AdminZoeRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminLeadsIdRoute: AdminLeadsIdRoute,
   AdminLeadsIndexRoute: AdminLeadsIndexRoute,

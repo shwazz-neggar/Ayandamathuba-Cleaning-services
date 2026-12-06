@@ -310,6 +310,95 @@ const fixtures: Record<string, Record<string, unknown>[]> = {
       },
     },
   ],
+  zoe_operations: [
+    {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+      title: "Find construction companies in Johannesburg",
+      command: "Find construction companies in Johannesburg",
+      module: "leads",
+      priority: "normal",
+      status: "queued",
+      assigned_to: "ZOE",
+      assignee: null,
+      created_by: "u1",
+      result: "The search is waiting for your approval. It has not run.",
+      error: null,
+      tools_used: [],
+      pending_actions: [
+        {
+          tool: "find_new_leads",
+          area: "approve",
+          label: "Search Google Places for construction companies (paid API)",
+        },
+      ],
+      needs_approval: true,
+      feedback: null,
+      created_at: now,
+      started_at: now,
+      completed_at: null,
+    },
+    {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      title: "Rank the Pretoria leads by potential",
+      command: "Rank the Pretoria leads by potential",
+      module: "leads",
+      priority: "high",
+      status: "completed",
+      assigned_to: "ZOE",
+      assignee: null,
+      created_by: "u1",
+      result: "Thabo's Plumbing ranks first (80).",
+      error: null,
+      tools_used: ["rank_leads"],
+      pending_actions: [],
+      needs_approval: false,
+      feedback: null,
+      created_at: now,
+      started_at: now,
+      completed_at: now,
+    },
+  ],
+  zoe_events: [
+    {
+      id: 3,
+      operation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      kind: "completed",
+      text: "Operation completed",
+      created_at: now,
+    },
+    {
+      id: 2,
+      operation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      kind: "tool",
+      text: "Ranking leads by client potential",
+      created_at: now,
+    },
+    {
+      id: 1,
+      operation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      kind: "created",
+      text: "Instruction from Wisdom, routed to Lead Intelligence",
+      created_at: now,
+    },
+  ],
+  zoe_memory: [
+    {
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+      category: "outreach",
+      content: "Construction firms reply to short emails",
+      status: "approved",
+      proposed_by: "person",
+      created_at: now,
+    },
+    {
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+      category: "conversion",
+      content: "Always show the lead's city in rankings",
+      status: "proposed",
+      proposed_by: "ZOE",
+      created_at: now,
+    },
+  ],
 };
 const updates: { table: string; patch: unknown }[] = [];
 
@@ -452,6 +541,51 @@ const fns = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/outreach/admin.functions", () => fns);
 
+const zoeFns = vi.hoisted(() => ({
+  getZoeOverview: vi.fn(async () => ({
+    kpis: {
+      leadsTotal: 10,
+      qualified: 2,
+      contacted: 4,
+      replied: 1,
+      interested: 1,
+      negotiating: 1,
+      won: 1,
+      pendingApprovals: 1,
+      messagesSentToday: 2,
+      replyRate: 25,
+      pipelineValue: 50000,
+      failedJobs: 0,
+      currency: "ZAR",
+    },
+    leadsResearched: 7,
+    leadsResearchedWeek: 3,
+    insights: {
+      leadSources: [{ key: "google_places", total: 6, hits: 1, rate: 17, replied: 2 }],
+      channels: [{ key: "email", total: 8, hits: 2, rate: 25 }],
+      approaches: [],
+      conversion: [],
+      team: [{ name: "Wisdom", open: 1, done30d: 4 }],
+      zoe: { completed: 1, failed: 0, successRate: 100 },
+      basis: { leads: 10, messagesSent: 8, contacted: 5 },
+    },
+    people: [{ userId: "u1", name: "Wisdom" }],
+    connections: { ai: true, places: false, gmail: false },
+    me: { name: "Wisdom", position: "owner" },
+  })),
+  zoeCommand: vi.fn(async () => ({
+    ok: true,
+    operationId: "x",
+    status: "completed",
+    message: "Done.",
+  })),
+  zoeDecide: vi.fn(async () => ({ ok: true, message: "Approved and run" })),
+  zoeFeedback: vi.fn(async () => ({ ok: true, message: "Thanks, feedback saved" })),
+  zoeAddMemory: vi.fn(async () => ({ ok: true, message: "Lesson saved and active" })),
+  zoeDecideMemory: vi.fn(async () => ({ ok: true, message: "Lesson approved" })),
+}));
+vi.mock("@/lib/outreach/zoe.functions", () => zoeFns);
+
 import { Route as Layout } from "./route";
 import { Route as Dash } from "./index";
 import { Route as Approvals } from "./approvals";
@@ -466,6 +600,7 @@ import { Route as Settings } from "./settings";
 import { Route as Assistant } from "./assistant";
 import { Route as Tasks } from "./tasks";
 import { Route as Team } from "./team";
+import { Route as Zoe } from "./zoe";
 
 function renderAt(path: string) {
   const root = createRootRoute({ component: Outlet });
@@ -495,6 +630,7 @@ function renderAt(path: string) {
       child("assistant", Assistant),
       child("tasks", Tasks),
       child("team", Team),
+      child("zoe", Zoe),
     ]),
   ]);
   const router = createRouter({
@@ -534,6 +670,9 @@ describe("Command Centre pages", () => {
     ["/admin/assistant", /Meet your personal AI/],
     ["/admin/tasks", /Call Thabo about the quote/],
     ["/admin/team", /Invite a co-worker/],
+    ["/admin/zoe", /Command centre/],
+    ["/admin/zoe", /Intelligence modules/],
+    ["/admin/zoe", /Construction firms reply to short emails/],
   ];
   for (const [path, text] of pages) {
     it(`renders ${path} (${text.source})`, async () => {
@@ -663,5 +802,53 @@ describe("Command Centre pages", () => {
     const connect = await screen.findByRole("button", { name: "Connect Gmail" }, { timeout: 4000 });
     await act(async () => fireEvent.click(connect));
     expect(await screen.findByText("Add GMAIL_CLIENT_ID first.")).toBeTruthy();
+  });
+
+  it("Z.O.E shows live figures, runs an instruction, and approves a held action", async () => {
+    renderAt("/admin/zoe");
+    expect(await screen.findByText("R50 000", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText("Z.O.E command")).toBeTruthy(); // in the menu
+    expect(
+      screen.getAllByText(/Waiting for approval — nothing below has run/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Thabo's Plumbing ranks first (80).")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Instruction for Z.O.E"), {
+      target: { value: "Generate a weekly performance report" },
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Run/ })));
+    expect(zoeFns.zoeCommand).toHaveBeenCalledWith({
+      data: { text: "Generate a weekly performance report" },
+    });
+
+    await act(async () =>
+      fireEvent.click(screen.getAllByRole("button", { name: /Approve & run/ })[0]!),
+    );
+    expect(zoeFns.zoeDecide).toHaveBeenCalledWith({
+      data: { operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", decision: "approve" },
+    });
+    expect(await screen.findByText("Approved and run")).toBeTruthy();
+  });
+
+  it("Z.O.E task cards open the full task with its execution history", async () => {
+    renderAt("/admin/zoe");
+    const card = await screen.findByRole(
+      "button",
+      { name: /Rank the Pretoria leads by potential/ },
+      { timeout: 4000 },
+    );
+    fireEvent.click(card);
+    expect(await screen.findByText("Execution history")).toBeTruthy();
+    expect(screen.getAllByText("Ranking leads by client potential").length).toBeGreaterThan(0);
+    expect(screen.getByText("Requested by")).toBeTruthy();
+  });
+
+  it("Z.O.E memory: approving a proposed lesson goes through the server", async () => {
+    renderAt("/admin/zoe");
+    await screen.findByText(/Always show the lead's city in rankings/, {}, { timeout: 4000 });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Approve" })));
+    expect(zoeFns.zoeDecideMemory).toHaveBeenCalledWith({
+      data: { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2", decision: "approve" },
+    });
   });
 });

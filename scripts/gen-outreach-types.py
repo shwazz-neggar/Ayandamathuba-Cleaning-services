@@ -29,6 +29,9 @@ T = {
  "goals": [("id",S,0,1),("title",S,0,0),("target_profit",N,0,0),("currency",S,0,0),("starts_at",S,0,1),("deadline",S,0,0),("status",S,0,1),("created_by",S,1,1),("created_at",S,0,1)],
  "channel_credentials": [("provider",S,0,0),("account",S,0,0),("secret",J,0,0),("connected_by",S,1,1),("updated_at",S,0,1)],
  "oauth_states": [("state",S,0,0),("user_id",S,0,0),("redirect_uri",S,0,0),("created_at",S,0,1)],
+ "zoe_operations": [("id",S,0,1),("title",S,0,0),("command",S,0,0),("module",S,0,1),("priority",S,0,1),("status",S,0,1),("assigned_to",S,0,1),("assignee",S,1,1),("created_by",S,0,0),("result",S,1,1),("error",S,1,1),("tools_used",A,0,1),("pending_actions",J,0,1),("needs_approval",B,0,1),("decided_by",S,1,1),("decided_at",S,1,1),("feedback",S,1,1),("created_at",S,0,1),("started_at",S,1,1),("completed_at",S,1,1)],
+ "zoe_events": [("id",N,0,1),("operation_id",S,0,0),("kind",S,0,0),("text",S,0,0),("created_at",S,0,1)],
+ "zoe_memory": [("id",S,0,1),("category",S,0,0),("content",S,0,0),("status",S,0,1),("proposed_by",S,0,1),("created_by",S,1,1),("operation_id",S,1,1),("decided_by",S,1,1),("decided_at",S,1,1),("created_at",S,0,1)],
 }
 # Foreign keys, so embedded selects (e.g. "*, lead:leads(...)") are typed.
 FK = {
@@ -42,6 +45,8 @@ FK = {
  "agent_activity": [("lead_id","leads")],
  "suppression_list": [("lead_id","leads")],
  "tasks": [("lead_id","leads")],
+ "zoe_events": [("operation_id","zoe_operations")],
+ "zoe_memory": [("operation_id","zoe_operations")],
 }
 def rels(name):
     fk = FK.get(name, [])

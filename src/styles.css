@@ -117,6 +117,24 @@
 @utility animate-rise { animation: rise 0.8s cubic-bezier(.2,.7,.2,1) both; }
 @utility animate-drift { animation: drift 7s ease-in-out infinite; }
 
+/* Z.O.E command centre: the AI core's state animations (see components/admin/zoe/ZoeCore). */
+@keyframes zoe-breathe { 0%,100% { transform: scale(.94); opacity: .88; } 50% { transform: scale(1.03); opacity: 1; } }
+@keyframes zoe-listen { 0% { transform: scale(.97); box-shadow: 0 0 0 0 color-mix(in oklab, var(--electric) 70%, transparent), 0 0 60px var(--zoe-glow); } 100% { transform: scale(1.02); box-shadow: 0 0 0 42px transparent, 0 0 90px var(--zoe-glow); } }
+@keyframes zoe-spin { to { transform: rotate(360deg); } }
+@keyframes zoe-spin-rev { to { transform: rotate(-360deg); } }
+@keyframes zoe-wave { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
+@keyframes zoe-speak { 0% { transform: scale(.93); } 100% { transform: scale(1.07); } }
+@keyframes zoe-confirm { 0% { box-shadow: 0 0 0 0 rgb(52 211 153 / .85); } 70% { box-shadow: 0 0 0 48px rgb(52 211 153 / 0), 0 0 110px rgb(52 211 153 / .6); } 100% { box-shadow: 0 0 70px rgb(52 211 153 / .45); } }
+@keyframes zoe-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes zoe-blink { 50% { opacity: .35; } }
+@keyframes zoe-bar { 0%,100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@utility zoe-glass {
+  background: color-mix(in oklab, #0d1a3d 62%, transparent);
+  border: 1px solid rgb(120 160 255 / .16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
