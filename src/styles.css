@@ -130,6 +130,9 @@
 .emblem-animated:hover .emblem-c,
 .emblem-animated:hover .emblem-w,
 .emblem-animated:hover .emblem-dot { animation-duration: 1.5s; }
+.emblem-dragging .emblem-c,
+.emblem-dragging .emblem-w,
+.emblem-dragging .emblem-dot { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
