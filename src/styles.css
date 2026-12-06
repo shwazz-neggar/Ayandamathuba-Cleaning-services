@@ -117,6 +117,20 @@
 @utility animate-rise { animation: rise 0.8s cubic-bezier(.2,.7,.2,1) both; }
 @utility animate-drift { animation: drift 7s ease-in-out infinite; }
 
+/* Logo emblem: the C arc and the W move against each other inside the tile. */
+@keyframes emblem-c-swing { 0%,100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+@keyframes emblem-w-glide { 0%,100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes emblem-dot-hop { 0%,100% { transform: translateY(0); } 25%,75% { transform: translateY(-2px); } }
+.emblem-animated .emblem-c,
+.emblem-animated .emblem-w,
+.emblem-animated .emblem-dot { transform-box: view-box; transform-origin: 32px 32px; }
+.emblem-animated .emblem-c { animation: emblem-c-swing 6s ease-in-out infinite; }
+.emblem-animated .emblem-w { animation: emblem-w-glide 6s ease-in-out infinite; }
+.emblem-animated .emblem-dot { animation: emblem-dot-hop 3s ease-in-out infinite; }
+.emblem-animated:hover .emblem-c,
+.emblem-animated:hover .emblem-w,
+.emblem-animated:hover .emblem-dot { animation-duration: 1.5s; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
